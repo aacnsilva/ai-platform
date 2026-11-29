@@ -3,8 +3,8 @@ import { corsHeaders, withHeaders } from "../http/cors";
 import { readBoundedBytes } from "../http/read-body";
 import { json, Rejection } from "../http/respond";
 import { transcript } from "../sessions/session";
-import type { ReadOptions } from "../sessions/session-object";
-import { readSession, sessionStub } from "../sessions/session-port";
+import type { ReadOptions, Session } from "../sessions/session-object";
+import { exposesSessions, isOwnedBy, readSession, sessionStub } from "../sessions/session-port";
 import { loadTenant } from "../tenants/registry";
 import type { Tenant } from "../tenants/schema";
 import type { RequestContext } from "./context";
@@ -38,23 +38,19 @@ const readOptionsOf = (request: Request): ReadOptions => {
   };
 };
 
-const respond = async (
-  context: RequestContext,
-  tenant: Tenant,
-  sessionId: string,
-): Promise<Response> => {
-  const { env, request } = context;
-  const rawBody = await readBoundedBytes(request, MAX_SESSION_BODY_BYTES);
-  const principal = await authenticate(context, tenant, rawBody);
-  const store = sessionStub(env, tenant.id, sessionId);
-  const options = request.method === "GET" ? readOptionsOf(request) : undefined;
-  const state = await readSession(store, options);
-  if (state?.owner !== principal.subjectId) {
-    throw new Rejection(404, "not_found");
-  }
-  if (request.method === "DELETE") {
-    await store.clear();
-    return json({ ok: true }, 200);
+const NOT_FOUND = (): Rejection => new Rejection(404, "not_found");
+
+interface Lookup {
+  store: DurableObjectStub<Session>;
+  sessionId: string;
+  subjectId: string;
+}
+
+const transcriptOf = async (lookup: Lookup, options: ReadOptions): Promise<Response> => {
+  const { sessionId } = lookup;
+  const state = await readSession(lookup.store, options);
+  if (state?.owner !== lookup.subjectId) {
+    throw NOT_FOUND();
   }
   return json(
     {
@@ -66,6 +62,29 @@ const respond = async (
     },
     200,
   );
+};
+
+const respond = async (
+  context: RequestContext,
+  tenant: Tenant,
+  sessionId: string,
+): Promise<Response> => {
+  const { env, request } = context;
+  const rawBody = await readBoundedBytes(request, MAX_SESSION_BODY_BYTES);
+  const principal = await authenticate(context, tenant, rawBody);
+  const options = request.method === "GET" ? readOptionsOf(request) : null;
+  if (options !== null && !exposesSessions(tenant)) {
+    throw NOT_FOUND();
+  }
+  const store = sessionStub(env, tenant.id, sessionId);
+  if (!(await isOwnedBy(store, principal.subjectId))) {
+    throw NOT_FOUND();
+  }
+  if (options !== null) {
+    return transcriptOf({ store, sessionId, subjectId: principal.subjectId }, options);
+  }
+  await store.clear();
+  return json({ ok: true }, 200);
 };
 
 export const handleSession = async (

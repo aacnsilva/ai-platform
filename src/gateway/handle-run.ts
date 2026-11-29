@@ -1,4 +1,4 @@
-import type { ChatTurn, QuotaPort } from "../agent/chat";
+import type { ChatTurn, QuotaPort, RoundResult } from "../agent/chat";
 import { chatRound } from "../agent/chat";
 import { createChatStream } from "../agent/chat-stream";
 import { GateStream } from "../agent/gate-stream";
@@ -215,20 +215,34 @@ const assertPinned = async (contract: Contract, claimed: string | undefined): Pr
   }
 };
 
-const heldListeners = (agent: ChatAgent, send: ((text: string) => void) | undefined): Listeners => {
+interface Held {
+  listeners: Listeners;
+  finish: (round: Pick<RoundResult, "outcome">) => void;
+}
+
+const NOT_STREAMED: Held = { listeners: {}, finish: () => undefined };
+
+const heldStream = (agent: ChatAgent, send: ((text: string) => void) | undefined): Held => {
   if (send === undefined) {
-    return {};
+    return NOT_STREAMED;
   }
   const held = createChatStream({
     holdChars: agent.streamHoldChars,
     maxChars: agent.input.maxReplyChars,
   });
   return {
-    onText: (text) => {
-      send(held.push(text));
+    listeners: {
+      onText: (text) => {
+        send(held.push(text));
+      },
+      onTool: () => {
+        held.tool();
+      },
     },
-    onTool: () => {
-      held.tool();
+    finish: (round) => {
+      if (round.outcome === "answered") {
+        send(held.flush());
+      }
     },
   };
 };
@@ -246,9 +260,12 @@ const statelessResponse = async (call: Call, agent: ChatAgent): Promise<Response
     context: parsed.context,
     toolRounds: parsed.toolRounds,
   };
-  return deliver(call, async (emit, delivery) =>
-    chatRound(turn, heldListeners(agent, deltaEmitter(call, emit, delivery))),
-  );
+  return deliver(call, async (emit, delivery) => {
+    const held = heldStream(agent, deltaEmitter(call, emit, delivery));
+    const round = await chatRound(turn, held.listeners);
+    held.finish(round);
+    return round;
+  });
 };
 
 const BAD_KEY_MESSAGE = "Idempotency-Key must be 1 to 128 visible ASCII characters.";
@@ -325,10 +342,13 @@ const storedResponse = async (call: Call, agent: ChatAgent): Promise<Response> =
     call,
     async (emit, delivery) => {
       const send = deltaEmitter(call, emit, delivery);
-      const run = await finishSessionTurn(
-        { ...turn, listenersForRound: () => heldListeners(agent, send) },
-        prepared,
-      );
+      let latest = NOT_STREAMED;
+      const listenersForRound = (): Listeners => {
+        latest = heldStream(agent, send);
+        return latest.listeners;
+      };
+      const run = await finishSessionTurn({ ...turn, listenersForRound }, prepared);
+      latest.finish(run);
       return { ...run, body: { sessionId, ...run.body } };
     },
     extra,

@@ -65,6 +65,7 @@ export interface ModelReply {
 }
 
 export interface Listeners {
+  onStart?: () => void;
   onText?: (text: string) => void;
   onTool?: () => void;
 }

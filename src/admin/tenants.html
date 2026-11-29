@@ -12,7 +12,7 @@
         --surface-2: #fafaf8;
         --ink: #111110;
         --ink-2: #52514e;
-        --muted: #82807a;
+        --muted: #6b6963;
         --grid: #e8e7e1;
         --axis: #c6c4ba;
         --border: rgba(17, 17, 16, 0.1);
@@ -25,7 +25,11 @@
         --s3: #1baf7a;
         --s4: #d69000;
         --s5: #d6457b;
-        --critical: #d03b3b;
+        --critical: #c02f2f;
+        --s1-ink: #1d5eae;
+        --s3-ink: #0b6e4a;
+        --s4-ink: #7d5400;
+        --critical-ink: #a82626;
         --s1-bg: rgba(42, 120, 214, 0.12);
         --s3-bg: rgba(27, 175, 122, 0.12);
         --s4-bg: rgba(214, 144, 0, 0.14);
@@ -39,7 +43,7 @@
           --surface-2: #1d1d1b;
           --ink: #f2f1ee;
           --ink-2: #b8b6ad;
-          --muted: #84827a;
+          --muted: #9a988f;
           --grid: #272724;
           --axis: #3a3a36;
           --border: rgba(255, 255, 255, 0.09);
@@ -53,6 +57,10 @@
           --s4: #e0a01c;
           --s5: #e56393;
           --critical: #ef5350;
+          --s1-ink: #7ab3f5;
+          --s3-ink: #4fd3a3;
+          --s4-ink: #f0bd55;
+          --critical-ink: #ff8a87;
           --s1-bg: rgba(75, 150, 240, 0.16);
           --s3-bg: rgba(34, 184, 132, 0.16);
           --s4-bg: rgba(224, 160, 28, 0.17);
@@ -201,7 +209,7 @@
         flex: 1;
       }
       .error {
-        color: var(--critical);
+        color: var(--critical-ink);
         font-size: 13px;
         margin: 8px 0 0;
       }
@@ -315,17 +323,17 @@
       .badge.saved {
         background: var(--s3-bg);
         border-color: transparent;
-        color: var(--s3);
+        color: var(--s3-ink);
       }
       .badge.dirty {
         background: var(--s4-bg);
         border-color: transparent;
-        color: var(--s4);
+        color: var(--s4-ink);
       }
       .badge.eval {
         background: var(--s1-bg);
         border-color: transparent;
-        color: var(--s1);
+        color: var(--s1-ink);
         font-size: 11px;
         padding: 1px 7px;
       }
@@ -437,7 +445,76 @@
       .notice.bad {
         background: var(--critical-bg);
         border-color: var(--critical);
-        color: var(--critical);
+        color: var(--critical-ink);
+      }
+      .notice.warn {
+        background: var(--s4-bg);
+        border-color: var(--s4);
+      }
+      #notice-region {
+        position: sticky;
+        top: 8px;
+        z-index: 5;
+      }
+      #notice-region .notice {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        box-shadow: var(--shadow);
+        background-clip: padding-box;
+      }
+      #notice-region .notice > span {
+        flex: 1;
+      }
+      #notice-region .notice button {
+        min-height: 0;
+        padding: 1px 8px;
+        font-size: 12px;
+      }
+      .editor-bar {
+        position: sticky;
+        top: 0;
+        z-index: 4;
+        background: var(--surface);
+        margin: -16px -18px 12px;
+        padding: 12px 18px 10px;
+        border-radius: 12px 12px 0 0;
+        border-bottom: 1px solid var(--grid);
+      }
+      .editor-bar .bar {
+        margin-bottom: 0;
+      }
+      .readonly {
+        border: 1px dashed var(--border-strong);
+        background: var(--surface);
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin-top: 12px;
+      }
+      .hits {
+        display: grid;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .hit {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 12px;
+      }
+      .hit-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 10px;
+        font-size: 12.5px;
+        margin-bottom: 6px;
+      }
+      .hit-text {
+        white-space: pre-wrap;
+        font-size: 12.5px;
+        max-height: 220px;
+        overflow: auto;
       }
       .choices {
         display: grid;
@@ -475,7 +552,7 @@
         font-size: 12.5px;
       }
       button.danger {
-        color: var(--critical);
+        color: var(--critical-ink);
       }
       button.danger:hover {
         background: var(--critical-bg);
@@ -570,12 +647,15 @@
             />
             <ul id="list"></ul>
           </aside>
-          <section id="editor" class="card" aria-live="polite"></section>
+          <section aria-label="Tenant editor">
+            <div id="notice-region" role="status" aria-live="polite" aria-atomic="true"></div>
+            <div id="editor" class="card"></div>
+          </section>
         </div>
       </div>
 
-      <dialog id="delete-dialog">
-        <h3>Delete tenant</h3>
+      <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-copy">
+        <h3 id="delete-title">Delete tenant</h3>
         <p id="delete-copy"></p>
         <label class="field">
           <span id="delete-label"></span>
@@ -623,8 +703,29 @@
         editing: null,
         documents: null,
         inspected: null,
-        docDraft: { id: "", title: "", plans: "", text: "" },
+        docDraft: { id: "", title: "", plans: "", tags: "", text: "" },
+        jsonText: null,
+        jsonError: null,
+        saving: false,
+        etag: null,
+        evalSecret: "",
+        newPlan: "",
+        pairDrafts: {},
+        search: { query: "", plan: "", tags: "", topK: "", result: null, busy: false },
       };
+      const blankDocDraft = () => ({ id: "", title: "", plans: "", tags: "", text: "" });
+      const blankSearch = () => ({
+        query: "",
+        plan: "",
+        tags: "",
+        topK: "",
+        result: null,
+        busy: false,
+      });
+      const DOCUMENT_ID = /^[a-z0-9][a-z0-9._-]{0,80}$/;
+      const PLAN_NAME = /^[a-z][a-z0-9_-]{0,30}$/;
+      const TAG = /^[a-z0-9][a-z0-9._-]{0,40}$/;
+      const IMAGE_BYTES_DEFAULT = 200000;
       const $ = (id) => document.getElementById(id);
 
       const el = (tag, attributes = {}, ...children) => {
@@ -648,23 +749,35 @@
         });
 
       const token = () => sessionStorage.getItem("admin-token") ?? "";
-      const api = async (path, options = {}) => {
+      class ApiError extends Error {
+        constructor(message, status) {
+          super(message);
+          this.status = status;
+        }
+      }
+      const request = async (path, options = {}) => {
         const response = await fetch(`/admin/api${path}`, {
           ...options,
-          headers: { authorization: `Bearer ${token()}`, "content-type": "application/json" },
+          headers: {
+            authorization: `Bearer ${token()}`,
+            "content-type": "application/json",
+            ...(options.headers ?? {}),
+          },
         });
         const body = await response.json().catch(() => ({}));
         if (response.status === 401) {
           sessionStorage.removeItem("admin-token");
           showSignin("That token was not accepted.");
-          throw new Error("Sign in again.");
+          throw new ApiError("Sign in again.", 401);
         }
         if (!response.ok)
-          throw new Error(
+          throw new ApiError(
             body.message ?? `The server answered ${response.status} (${body.error ?? "error"}).`,
+            response.status,
           );
-        return body;
+        return { body, etag: response.headers.get("etag") };
       };
+      const api = async (path, options = {}) => (await request(path, options)).body;
 
       const touch = () => {
         state.dirty = true;
@@ -678,6 +791,39 @@
         state.notice = { text, bad };
         render();
       };
+      const renderNotice = () => {
+        const region = $("notice-region");
+        if (state.notice === null) {
+          region.replaceChildren();
+          return;
+        }
+        region.replaceChildren(
+          el(
+            "div",
+            { class: state.notice.bad ? "notice bad" : "notice" },
+            el("span", {}, state.notice.text),
+            button(
+              "Dismiss",
+              () => {
+                state.notice = null;
+                renderNotice();
+              },
+              { "aria-label": "Dismiss message" },
+            ),
+          ),
+        );
+      };
+      const failed = (error) => say(error?.message ?? String(error), true);
+      const guarded =
+        (work) =>
+        async (...args) => {
+          try {
+            await work(...args);
+          } catch (error) {
+            failed(error);
+          }
+        };
+      const removing = (what) => confirm(`Remove ${what}? This takes effect when you save.`);
 
       const field = (label, control, hint) =>
         el(
@@ -718,10 +864,11 @@
         node.value = value ?? "";
         return node;
       };
-      const select = (value, options, onChange) => {
+      const select = (value, options, onChange, attributes = {}) => {
         const node = el(
           "select",
           {
+            ...attributes,
             onchange: (event) => {
               onChange(event.target.value);
               touch();
@@ -764,14 +911,18 @@
           type: "password",
           placeholder: "At least 32 characters",
           "aria-label": "Eval secret",
+          autocomplete: "off",
+          value: state.evalSecret,
+          oninput: (event) => (state.evalSecret = event.target.value),
         });
         const setSecret = async () => {
-          if (secret.value.length < 32)
+          if (state.evalSecret.length < 32)
             return say("An eval secret needs at least 32 characters.", true);
           const digest = await crypto.subtle.digest(
             "SHA-256",
-            new TextEncoder().encode(secret.value),
+            new TextEncoder().encode(state.evalSecret),
           );
+          state.evalSecret = "";
           const secretSha256 = Array.from(new Uint8Array(digest), (byte) =>
             byte.toString(16).padStart(2, "0"),
           ).join("");
@@ -874,6 +1025,7 @@
               button(evals ? "Replace secret" : "Turn on", setSecret),
               evals
                 ? button("Turn off", () => {
+                    if (!confirm("Turn off eval runs? This takes effect when you save.")) return;
                     delete doc.evals;
                     touch();
                     render();
@@ -891,6 +1043,8 @@
           type: "text",
           placeholder: "plan name",
           "aria-label": "New plan name",
+          value: state.newPlan,
+          oninput: (event) => (state.newPlan = event.target.value),
         });
         const rows = Object.entries(doc.plans).map(([name, plan]) => [
           el("span", { class: "mono" }, name),
@@ -910,20 +1064,29 @@
               if (value === "") delete plan.tier;
               else plan.tier = value;
             },
+            { "aria-label": `Model tier for ${name}` },
           ),
-          button("Remove", () => {
-            delete doc.plans[name];
-            touch();
-            render();
-          }),
+          button(
+            "Remove",
+            () => {
+              if (!removing(`the plan ${name}`)) return;
+              delete doc.plans[name];
+              touch();
+              render();
+            },
+            { "aria-label": `Remove plan ${name}` },
+          ),
         ]);
         const addPlan = () => {
-          if (!/^[a-z][a-z0-9_-]{0,30}$/.test(added.value))
+          const name = state.newPlan.trim();
+          if (!PLAN_NAME.test(name))
             return say(
               "A plan name starts with a letter and uses lowercase letters, digits, dashes or underscores.",
               true,
             );
-          doc.plans[added.value] = { messagesPerMonth: 100 };
+          if (name in doc.plans) return say(`There is already a plan called ${name}.`, true);
+          doc.plans[name] = { messagesPerMonth: 100 };
+          state.newPlan = "";
           touch();
           render();
         };
@@ -1000,34 +1163,73 @@
       const savedHash = (version) =>
         state.contracts.find((entry) => entry.version === version)?.hash;
 
-      const toolForm = (contract) => {
-        const { draft, toolIndex } = state.editing;
-        const schema = area(JSON.stringify(draft.input_schema, null, 2), () => {}, {
-          class: "code",
-          style: "min-height:150px",
-        });
-        const done = () => {
-          if (!/^[a-z][a-z0-9_]{0,40}$/.test(draft.name))
-            return say(
-              "A tool name starts with a letter and uses lowercase letters, digits or underscores.",
-              true,
-            );
-          try {
-            draft.input_schema = JSON.parse(schema.value);
-          } catch {
-            return say("The input schema is not valid JSON.", true);
-          }
-          if (draft.run.kind !== "http") delete draft.run.url;
-          if (toolIndex === -1) contract.tools.push(draft);
-          else contract.tools[toolIndex] = draft;
+      const commitToolEdit = () => {
+        if (state.editing === null) return true;
+        const { index, toolIndex, draft, schemaText } = state.editing;
+        const contract = state.doc?.agent?.contracts?.[index];
+        if (contract === undefined) {
           state.editing = null;
-          touch();
-          render();
+          return true;
+        }
+        if (!/^[a-z][a-z0-9_]{0,40}$/.test(draft.name)) {
+          say(
+            "A tool name starts with a letter and uses lowercase letters, digits or underscores.",
+            true,
+          );
+          return false;
+        }
+        try {
+          draft.input_schema = JSON.parse(schemaText);
+        } catch {
+          say(`The input schema of ${draft.name} is not valid JSON.`, true);
+          return false;
+        }
+        if (draft.run.kind !== "http") delete draft.run.url;
+        if (toolIndex === -1) contract.tools.push(draft);
+        else contract.tools[toolIndex] = draft;
+        state.editing = null;
+        touch();
+        return true;
+      };
+      const startToolEdit = (index, toolIndex, draft) => {
+        if (state.editing !== null && !commitToolEdit()) return;
+        state.editing = {
+          index,
+          toolIndex,
+          draft,
+          schemaText: JSON.stringify(draft.input_schema, null, 2),
+        };
+        render();
+      };
+
+      const toolForm = () => {
+        const { draft, toolIndex } = state.editing;
+        const schema = area(
+          state.editing.schemaText,
+          (value) => (state.editing.schemaText = value),
+          {
+            class: "code",
+            style: "min-height:150px",
+            spellcheck: "false",
+          },
+        );
+        const done = () => {
+          if (commitToolEdit()) render();
         };
         return el(
           "div",
-          { class: "box", style: "margin-top:12px;margin-bottom:0;background:var(--surface)" },
+          {
+            class: "box",
+            style: "margin-top:12px;margin-bottom:0;background:var(--surface)",
+            role: "group",
+            "aria-label": toolIndex === -1 ? "New tool" : `Edit tool ${draft.name}`,
+          },
           el("h3", {}, toolIndex === -1 ? "New tool" : `Edit ${draft.name}`),
+          el(
+            "p",
+            { class: "hint" },
+            "Save applies an open tool edit as it stands; Cancel drops it.",
+          ),
           el(
             "div",
             { class: "cols" },
@@ -1118,16 +1320,21 @@
           el(
             "span",
             {},
-            button("Edit", () => {
-              state.editing = { index, toolIndex, draft: structuredClone(tool) };
-              render();
+            button("Edit", () => startToolEdit(index, toolIndex, structuredClone(tool)), {
+              "aria-label": `Edit tool ${tool.name}`,
             }),
             " ",
-            button("Remove", () => {
-              contract.tools.splice(toolIndex, 1);
-              touch();
-              render();
-            }),
+            button(
+              "Remove",
+              () => {
+                if (!removing(`the tool ${tool.name}`)) return;
+                if (!commitToolEdit()) return;
+                contract.tools.splice(toolIndex, 1);
+                touch();
+                render();
+              },
+              { "aria-label": `Remove tool ${tool.name}` },
+            ),
           ),
         ]);
         const editingHere = state.editing?.index === index;
@@ -1138,15 +1345,36 @@
           effect: "read",
           run: { kind: "client" },
         };
+        agent.input ??= {};
         const images = el("input", {
           type: "checkbox",
           style: "min-height:0",
           onchange: (event) => {
             contract.allowsImages = event.target.checked;
+            if (event.target.checked && !(agent.input.maxImageBytes > 0))
+              agent.input.maxImageBytes = IMAGE_BYTES_DEFAULT;
             touch();
+            render();
           },
         });
         images.checked = contract.allowsImages === true;
+        const imageBytes =
+          contract.allowsImages === true
+            ? el(
+                "label",
+                { class: "hint", style: "display:flex;align-items:center;gap:6px" },
+                "Largest image, bytes",
+                number(agent.input.maxImageBytes, (value) => (agent.input.maxImageBytes = value), {
+                  min: 1,
+                  max: 200000,
+                  style: "width:120px",
+                  "aria-label": "Largest image in bytes, shared by every contract version",
+                }),
+                agent.input.maxImageBytes > 0
+                  ? "(shared by every version)"
+                  : el("span", { class: "error", style: "margin:0" }, "0 turns images off"),
+              )
+            : null;
         return el(
           "div",
           { class: "box" },
@@ -1158,6 +1386,8 @@
             el("span", { class: "spacer" }),
             agent.contracts.length > 1
               ? button("Remove version", () => {
+                  if (!removing(`contract version ${contract.version}`)) return;
+                  if (!commitToolEdit()) return;
                   agent.contracts.splice(index, 1);
                   touch();
                   render();
@@ -1173,13 +1403,11 @@
           el(
             "div",
             { class: "bar", style: "margin-top:10px;margin-bottom:0" },
-            button("Add tool", () => {
-              state.editing = { index, toolIndex: -1, draft: blank };
-              render();
-            }),
+            button("Add tool", () => startToolEdit(index, -1, blank)),
             el("label", {}, images, " A question may carry one image"),
+            imageBytes,
           ),
-          editingHere ? toolForm(contract) : null,
+          editingHere ? toolForm() : null,
         );
       };
 
@@ -1196,6 +1424,7 @@
           ];
         doc.egress ??= { allowedHosts: [] };
         const addVersion = () => {
+          if (!commitToolEdit()) return;
           const latest = agent.contracts.reduce((best, contract) =>
             contract.version > best.version ? contract : best,
           );
@@ -1232,8 +1461,350 @@
       };
 
       const loadDocuments = async () => {
-        state.documents = await api(`/tenants/${state.doc.id}/documents`).catch(() => []);
+        try {
+          state.documents = await api(`/tenants/${state.doc.id}/documents`);
+        } catch (error) {
+          state.documents = [];
+          state.notice = { text: `Could not list documents: ${error.message}`, bad: true };
+        }
         render();
+      };
+
+      const commaList = (value) =>
+        value
+          .split(",")
+          .map((entry) => entry.trim())
+          .filter((entry) => entry !== "");
+
+      const draftProblem = (draft, plansList, tagsList) => {
+        if (!DOCUMENT_ID.test(draft.id))
+          return "A document id starts with a lowercase letter or digit and uses lowercase letters, digits, dots, dashes or underscores (at most 81).";
+        if (draft.title.trim() === "") return "Give the document a title.";
+        if (draft.text.trim() === "") return "Paste the document's text.";
+        const badPlan = plansList.find((plan) => !PLAN_NAME.test(plan));
+        if (badPlan !== undefined) return `"${badPlan}" is not a plan name.`;
+        const badTag = tagsList.find((tag) => !TAG.test(tag));
+        if (badTag !== undefined)
+          return `"${badTag}" is not a valid tag: lowercase letters, digits, dots, dashes or underscores.`;
+        return null;
+      };
+
+      const storeDocument = async () => {
+        const draft = state.docDraft;
+        const plansList = commaList(draft.plans);
+        const tagsList = commaList(draft.tags);
+        const problem = draftProblem(draft, plansList, tagsList);
+        if (problem !== null) return say(problem, true);
+        const exists = (state.documents ?? []).some((entry) => entry.id === draft.id);
+        if (exists && !confirm(`Replace the stored document ${draft.id}? This happens now.`))
+          return;
+        const result = await api(`/tenants/${state.doc.id}/documents/${draft.id}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            title: draft.title,
+            text: draft.text,
+            ...(plansList.length > 0 ? { plans: plansList } : {}),
+            ...(tagsList.length > 0 ? { tags: tagsList } : {}),
+          }),
+        });
+        state.documents = null;
+        state.inspected = null;
+        state.docDraft = blankDocDraft();
+        say(
+          result.unchanged
+            ? "That document is unchanged."
+            : `Stored ${result.id} now in ${result.chunks} passage(s)${result.embedded ? ", embedded" : ", keyword search only"}.`,
+        );
+      };
+
+      const draftHasContent = () => {
+        const draft = state.docDraft;
+        return [draft.id, draft.title, draft.plans, draft.tags, draft.text].some(
+          (value) => value.trim() !== "",
+        );
+      };
+
+      const inspectDocument = async (documentId) => {
+        state.inspected = await api(`/tenants/${state.doc.id}/documents/${documentId}`);
+        render();
+      };
+
+      const copyIntoForm = () => {
+        const loaded = state.inspected;
+        if (
+          draftHasContent() &&
+          !confirm("Replace what is in the form below with this stored document?")
+        )
+          return;
+        state.docDraft = {
+          id: loaded.id,
+          title: loaded.title,
+          plans: (loaded.plans ?? []).join(", "),
+          tags: (loaded.tags ?? []).join(", "),
+          text: loaded.texts.join("\n\n"),
+        };
+        render();
+      };
+
+      const removeDocument = async (documentId) => {
+        if (!confirm(`Delete the document ${documentId} now? This does not wait for Save.`)) return;
+        await api(`/tenants/${state.doc.id}/documents/${documentId}`, { method: "DELETE" });
+        if (state.inspected?.id === documentId) state.inspected = null;
+        state.documents = null;
+        say(`Deleted ${documentId}.`);
+      };
+
+      const draftInput = (key, attributes) =>
+        el("input", {
+          type: "text",
+          value: state.docDraft[key],
+          ...attributes,
+          oninput: (event) => (state.docDraft[key] = event.target.value),
+        });
+
+      const listOrEveryone = (values, everyone) =>
+        values === null || values === undefined || values.length === 0
+          ? everyone
+          : el("span", { class: "mono" }, values.join(", "));
+
+      const documentsTable = () =>
+        table(
+          ["Id", "Title", "Visible to", "Tags", "Passages", "Embedded", "Updated", ""],
+          state.documents.map((entry) => [
+            el("span", { class: "mono" }, entry.id),
+            entry.title,
+            listOrEveryone(entry.plans, "Everyone"),
+            listOrEveryone(entry.tags, "None"),
+            String(entry.chunks),
+            entry.embedded ? "Yes" : "No",
+            formatDateTime(entry.updatedAt),
+            el(
+              "span",
+              {},
+              button(
+                "Inspect",
+                guarded(() => inspectDocument(entry.id)),
+                {
+                  "aria-label": `Inspect passages of ${entry.id}`,
+                },
+              ),
+              " ",
+              button(
+                "Delete",
+                guarded(() => removeDocument(entry.id)),
+                {
+                  class: "danger",
+                  "aria-label": `Delete document ${entry.id}`,
+                },
+              ),
+            ),
+          ]),
+          "No documents yet.",
+        );
+
+      const inspectedPreview = () => {
+        const loaded = state.inspected;
+        if (loaded === null) return null;
+        return el(
+          "div",
+          { class: "readonly", role: "region", "aria-label": `Stored passages of ${loaded.id}` },
+          el(
+            "div",
+            { class: "bar", style: "margin-bottom:6px" },
+            el("strong", {}, `${loaded.id}: ${loaded.texts.length} stored passage(s), read only`),
+            el("span", { class: "spacer" }),
+            button("Edit a copy in the form", copyIntoForm),
+            button("Close", () => {
+              state.inspected = null;
+              render();
+            }),
+          ),
+          el(
+            "p",
+            { class: "hint", style: "margin:0" },
+            `Visible to: ${(loaded.plans ?? []).join(", ") || "everyone"}. Tags: ${(loaded.tags ?? []).join(", ") || "none"}.`,
+          ),
+          el(
+            "div",
+            { class: "passages" },
+            ...loaded.texts.map((chunk) => el("div", { class: "passage" }, chunk)),
+          ),
+        );
+      };
+
+      const runSearch = async () => {
+        const search = state.search;
+        if (search.query.trim() === "") return say("Type a question to search for.", true);
+        const tagsList = commaList(search.tags);
+        const badTag = tagsList.find((tag) => !TAG.test(tag));
+        if (badTag !== undefined) return say(`"${badTag}" is not a valid tag.`, true);
+        const topK = Number(search.topK);
+        search.busy = true;
+        render();
+        try {
+          search.result = await api(`/tenants/${state.doc.id}/documents/search`, {
+            method: "POST",
+            body: JSON.stringify({
+              query: search.query,
+              plan: search.plan === "" ? null : search.plan,
+              ...(tagsList.length > 0 ? { tags: tagsList } : {}),
+              ...(search.topK !== "" && Number.isInteger(topK) ? { topK } : {}),
+            }),
+          });
+        } finally {
+          search.busy = false;
+          render();
+        }
+      };
+
+      const searchHit = (hit) =>
+        el(
+          "div",
+          { class: "hit" },
+          el(
+            "div",
+            { class: "hit-head" },
+            el("strong", {}, `#${hit.rank}`),
+            el("span", { class: "mono" }, hit.docId),
+            hit.heading ? el("span", {}, hit.heading) : null,
+            el(
+              "span",
+              { class: "badge mono", title: "Keyword (BM25) score among the visible passages" },
+              `keyword ${hit.score.toFixed(3)}`,
+            ),
+            el("span", { class: "hint" }, `plans: ${(hit.plans ?? []).join(", ") || "everyone"}`),
+            el("span", { class: "hint" }, `tags: ${(hit.tags ?? []).join(", ") || "none"}`),
+          ),
+          el("div", { class: "hit-text" }, hit.text),
+        );
+
+      const searchResults = () => {
+        const result = state.search.result;
+        if (result === null) return null;
+        return el(
+          "div",
+          { role: "region", "aria-label": "Search results" },
+          el(
+            "p",
+            { class: "hint", style: "margin:10px 0 0" },
+            `${result.hits.length} passage(s) for ${result.plan === null ? "a caller with no plan" : `plan ${result.plan}`}. Order is ${result.vector ? "keyword and meaning combined" : "keyword only"}; a keyword score of 0 means the passage matched by meaning.`,
+          ),
+          result.hits.length === 0
+            ? el("p", { class: "hint" }, "Nothing matched. The agent would get no passages.")
+            : el("div", { class: "hits" }, ...result.hits.map(searchHit)),
+        );
+      };
+
+      const searchPanel = () => {
+        const search = state.search;
+        const bind = (key, attributes) =>
+          el("input", {
+            value: search[key],
+            ...attributes,
+            oninput: (event) => (search[key] = event.target.value),
+          });
+        const planOptions = [
+          ["", "No plan (public documents only)"],
+          ...Object.keys(state.doc.plans ?? {}).map((plan) => [plan, plan]),
+        ];
+        const planSelect = el(
+          "select",
+          { onchange: (event) => (search.plan = event.target.value) },
+          ...planOptions.map(([id, label]) => el("option", { value: id }, label)),
+        );
+        planSelect.value = search.plan;
+        const query = bind("query", {
+          type: "search",
+          placeholder: "A question a caller might ask",
+          onkeydown: (event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              guarded(runSearch)();
+            }
+          },
+        });
+        return el(
+          "div",
+          { class: "box" },
+          el("h3", {}, "Test search"),
+          el(
+            "p",
+            { class: "hint" },
+            "Runs the stored documents through the same search the knowledge tool uses, with the saved search settings. Nothing is stored and no model is called.",
+          ),
+          field("Question", query),
+          el(
+            "div",
+            { class: "cols" },
+            field("Caller's plan", planSelect),
+            field(
+              "Tags",
+              bind("tags", { type: "text", placeholder: "comma separated (optional)" }),
+            ),
+            field(
+              "Passages",
+              bind("topK", { type: "number", min: 1, max: 20, placeholder: "saved setting" }),
+            ),
+          ),
+          button(search.busy ? "Searching…" : "Search", guarded(runSearch), {
+            class: "primary",
+            disabled: search.busy,
+          }),
+          searchResults(),
+        );
+      };
+
+      const searchSettings = (doc) => {
+        const settings = doc.knowledge;
+        return el(
+          "div",
+          { class: "box" },
+          el("h3", {}, "Search settings"),
+          el(
+            "p",
+            { class: "hint" },
+            "These are part of the tenant document: they apply when you save the tenant.",
+          ),
+          settings === undefined
+            ? el(
+                "div",
+                {},
+                el(
+                  "p",
+                  { class: "hint" },
+                  "Using the defaults: passages of about 1,200 characters, the best 5 returned, keyword search only.",
+                ),
+                button("Change the settings", () => {
+                  doc.knowledge = { chunkChars: 1200, topK: 5 };
+                  touch();
+                  render();
+                }),
+              )
+            : el(
+                "div",
+                { class: "cols" },
+                field(
+                  "Passage size, characters",
+                  number(settings.chunkChars, (value) => (settings.chunkChars = value), {
+                    min: 200,
+                    max: 4000,
+                  }),
+                  "Applies to documents stored after the tenant is saved.",
+                ),
+                field(
+                  "Passages returned",
+                  number(settings.topK, (value) => (settings.topK = value), { min: 1, max: 20 }),
+                ),
+                field(
+                  "Embedding model",
+                  text(settings.embeddingModel, (value) => {
+                    if (value === "") delete settings.embeddingModel;
+                    else settings.embeddingModel = value;
+                  }),
+                  "Blank: keyword search only. Needs an embeddings endpoint on the runtime.",
+                ),
+              ),
+        );
       };
 
       const knowledge = () => {
@@ -1246,80 +1817,18 @@
           loadDocuments();
           return [el("p", { class: "hint" }, "Loading documents…")];
         }
-        const id = el("input", {
-          type: "text",
-          placeholder: "document-id",
-          value: state.docDraft.id,
-          oninput: (event) => (state.docDraft.id = event.target.value),
-        });
-        const title = el("input", {
-          type: "text",
-          placeholder: "Title",
-          value: state.docDraft.title,
-          oninput: (event) => (state.docDraft.title = event.target.value),
-        });
-        const visible = el("input", {
-          type: "text",
-          placeholder: "Plans that may see it, comma separated (blank: everyone)",
-          value: state.docDraft.plans,
-          oninput: (event) => (state.docDraft.plans = event.target.value),
-        });
         const body = el("textarea", {
           placeholder: "Paste the text. Markdown headings are kept with their sections.",
           style: "min-height:140px",
           oninput: (event) => (state.docDraft.text = event.target.value),
         });
         body.value = state.docDraft.text;
-        const add = async () => {
-          const plansList = visible.value
-            .split(",")
-            .map((plan) => plan.trim())
-            .filter((plan) => plan !== "");
-          try {
-            const result = await api(`/tenants/${doc.id}/documents/${id.value}`, {
-              method: "PUT",
-              body: JSON.stringify({
-                title: title.value,
-                text: body.value,
-                ...(plansList.length > 0 ? { plans: plansList } : {}),
-              }),
-            });
-            state.documents = null;
-            state.inspected = null;
-            state.docDraft = { id: "", title: "", plans: "", text: "" };
-            say(
-              result.unchanged
-                ? "That document is unchanged."
-                : `Stored in ${result.chunks} passage(s)${result.embedded ? ", embedded" : ", keyword search only"}.`,
-            );
-          } catch (error) {
-            say(error.message, true);
-          }
-        };
-        const inspect = async (documentId) => {
-          try {
-            const loaded = await api(`/tenants/${doc.id}/documents/${documentId}`);
-            state.inspected = loaded;
-            state.docDraft = {
-              id: loaded.id,
-              title: loaded.title,
-              plans: (loaded.plans ?? []).join(", "),
-              text: loaded.texts.join("\n\n"),
-            };
-            render();
-          } catch (error) {
-            say(error.message, true);
-          }
-        };
-        const remove = async (documentId) => {
-          if (!confirm(`Delete the document ${documentId}?`)) return;
-          await api(`/tenants/${doc.id}/documents/${documentId}`, { method: "DELETE" });
-          if (state.inspected?.id === documentId) state.inspected = null;
-          state.documents = null;
-          render();
-        };
-        const settings = doc.knowledge;
         return [
+          el(
+            "div",
+            { class: "notice warn", style: "white-space:normal" },
+            "Documents are written the moment you store or delete them. They do not wait for Save, and leaving without saving does not undo them.",
+          ),
           el(
             "div",
             { class: "box" },
@@ -1329,126 +1838,91 @@
               { class: "hint" },
               "The agent searches these only when a contract has a tool that runs as knowledge search.",
             ),
-            table(
-              ["Id", "Title", "Visible to", "Passages", "Embedded", "Updated", ""],
-              state.documents.map((entry) => [
-                el("span", { class: "mono" }, entry.id),
-                entry.title,
-                entry.plans === null || entry.plans === undefined
-                  ? "Everyone"
-                  : el("span", { class: "mono" }, entry.plans.join(", ")),
-                String(entry.chunks),
-                entry.embedded ? "Yes" : "No",
-                formatDateTime(entry.updatedAt),
-                el(
-                  "span",
-                  {},
-                  button("Inspect", () => inspect(entry.id)),
-                  " ",
-                  button("Delete", () => remove(entry.id), { class: "danger" }),
-                ),
-              ]),
-              "No documents yet.",
-            ),
-            state.inspected === null
-              ? null
-              : el(
-                  "div",
-                  { style: "margin-top:12px" },
-                  el(
-                    "div",
-                    { class: "bar", style: "margin-bottom:6px" },
-                    el(
-                      "strong",
-                      {},
-                      `Passages in ${state.inspected.id} (${state.inspected.texts.length})`,
-                    ),
-                    el("span", { class: "spacer" }),
-                    button("Close", () => {
-                      state.inspected = null;
-                      render();
-                    }),
-                  ),
-                  el(
-                    "div",
-                    { class: "passages" },
-                    ...state.inspected.texts.map((chunk) => el("div", { class: "passage" }, chunk)),
-                  ),
-                ),
+            documentsTable(),
+            inspectedPreview(),
           ),
+          searchPanel(),
           el(
             "div",
             { class: "box" },
             el("h3", {}, "Add or replace a document"),
-            el("div", { class: "cols" }, field("Id", id), field("Title", title)),
-            field("Visible to", visible),
+            el(
+              "div",
+              { class: "cols" },
+              field("Id", draftInput("id", { placeholder: "document-id", spellcheck: "false" })),
+              field("Title", draftInput("title", { placeholder: "Title" })),
+            ),
+            el(
+              "div",
+              { class: "cols" },
+              field(
+                "Visible to",
+                draftInput("plans", { placeholder: "plans, comma separated" }),
+                "Blank: everyone, including callers with no plan.",
+              ),
+              field(
+                "Tags",
+                draftInput("tags", { placeholder: "tags, comma separated" }),
+                "Blank: found whatever tags a search asks for.",
+              ),
+            ),
             field("Text", body),
-            button("Store document", add, { class: "primary" }),
+            el(
+              "div",
+              { class: "bar", style: "margin-bottom:0" },
+              button("Store document now", guarded(storeDocument), { class: "primary" }),
+              button("Clear the form", () => {
+                if (draftHasContent() && !confirm("Clear the document form?")) return;
+                state.docDraft = blankDocDraft();
+                render();
+              }),
+            ),
           ),
-          el(
-            "div",
-            { class: "box" },
-            el("h3", {}, "Search settings"),
-            settings === undefined
-              ? el(
-                  "div",
-                  {},
-                  el(
-                    "p",
-                    { class: "hint" },
-                    "Using the defaults: passages of about 1,200 characters, the best 5 returned, keyword search only.",
-                  ),
-                  button("Change the settings", () => {
-                    doc.knowledge = { chunkChars: 1200, topK: 5 };
-                    touch();
-                    render();
-                  }),
-                )
-              : el(
-                  "div",
-                  { class: "cols" },
-                  field(
-                    "Passage size, characters",
-                    number(settings.chunkChars, (value) => (settings.chunkChars = value), {
-                      min: 200,
-                      max: 4000,
-                    }),
-                  ),
-                  field(
-                    "Passages returned",
-                    number(settings.topK, (value) => (settings.topK = value), { min: 1, max: 20 }),
-                  ),
-                  field(
-                    "Embedding model",
-                    text(settings.embeddingModel, (value) => {
-                      if (value === "") delete settings.embeddingModel;
-                      else settings.embeddingModel = value;
-                    }),
-                    "Blank: keyword search only. Needs an embeddings endpoint on the runtime.",
-                  ),
-                ),
-          ),
+          searchSettings(doc),
         ];
       };
 
-      const pairs = (target, heads, placeholder, listId) => {
+      const pairs = (target, options) => {
+        const { heads, placeholder, listId, draftKey, keyPattern, keyHint } = options;
+        const draft = (state.pairDrafts[draftKey] ??= { key: "", value: "" });
         const key = el("input", {
           type: "text",
           placeholder,
+          value: draft.key,
+          "aria-label": `New ${heads[0].toLowerCase()}`,
+          oninput: (event) => (draft.key = event.target.value),
           ...(listId ? { list: listId } : {}),
         });
-        const rows = Object.entries(target).map(([name, value]) => [
+        const value = el("input", {
+          type: "text",
+          placeholder: heads[1],
+          value: draft.value,
+          "aria-label": `${heads[1]} for the new entry`,
+          oninput: (event) => (draft.value = event.target.value),
+        });
+        const rows = Object.entries(target).map(([name, current]) => [
           el("span", { class: "mono" }, name),
-          text(value, (next) => (target[name] = next), { "aria-label": `Text for ${name}` }),
-          button("Remove", () => {
-            delete target[name];
-            touch();
-            render();
-          }),
+          text(current, (next) => (target[name] = next), { "aria-label": `Text for ${name}` }),
+          button(
+            "Remove",
+            () => {
+              if (!removing(`the text for ${name}`)) return;
+              delete target[name];
+              touch();
+              render();
+            },
+            { "aria-label": `Remove the text for ${name}` },
+          ),
         ]);
         const add = () => {
-          if (key.value.trim() === "" || key.value in target) return;
-          target[key.value.trim()] = "Replace this text.";
+          const name = draft.key.trim();
+          if (!keyPattern.test(name)) return say(keyHint, true);
+          if (name in target)
+            return say(`There is already a text for ${name}. Edit it in the table.`, true);
+          if (draft.value.trim() === "")
+            return say(`Write the ${heads[1].toLowerCase()} first.`, true);
+          target[name] = draft.value.trim();
+          state.pairDrafts[draftKey] = { key: "", value: "" };
           touch();
           render();
         };
@@ -1459,7 +1933,8 @@
           el(
             "div",
             { class: "bar", style: "margin-top:10px;margin-bottom:0" },
-            key,
+            el("span", { style: "flex:1;min-width:140px" }, key),
+            el("span", { style: "flex:2;min-width:180px" }, value),
             button("Add", add),
           ),
         );
@@ -1481,11 +1956,13 @@
                   { class: "hint" },
                   "Per language, by the id of a language the agent detects (set the languages in the Document tab):",
                 ),
-                pairs(
-                  (agent.refusal.byLanguage ??= {}),
-                  ["Language", "Refusal"],
-                  "language id, such as es",
-                ),
+                pairs((agent.refusal.byLanguage ??= {}), {
+                  heads: ["Language", "Refusal"],
+                  placeholder: "language id, such as es",
+                  draftKey: "language",
+                  keyPattern: /^.{2,5}$/,
+                  keyHint: "A language id has 2 to 5 characters, such as es or pt-br.",
+                }),
               ]
             : [
                 field(
@@ -1524,31 +2001,59 @@
               { class: "hint" },
               "Keyed by error code. Clients also get the code and can show their own text.",
             ),
-            pairs(doc.messages, ["Error code", "Message"], "error code", "codes"),
+            pairs(doc.messages, {
+              heads: ["Error code", "Message"],
+              placeholder: "error code",
+              listId: "codes",
+              draftKey: "message",
+              keyPattern: /^[a-z_]{1,40}$/,
+              keyHint: "An error code uses lowercase letters and underscores, such as message_cap.",
+            }),
             el("datalist", { id: "codes" }, ...CODES.map((code) => el("option", { value: code }))),
           ),
         ];
       };
 
       const documentTab = () => {
-        const problem = el("p", { class: "error", role: "alert", hidden: true });
+        const problem = el("p", {
+          class: "error",
+          role: "alert",
+          id: "json-problem",
+          hidden: state.jsonError === null,
+        });
+        problem.textContent =
+          state.jsonError === null
+            ? ""
+            : `Not valid JSON: ${state.jsonError}. Save, Validate and the other tabs wait until it is fixed.`;
         const editor = el("textarea", {
           class: "code tall",
           spellcheck: "false",
-          "aria-label": "Tenant document",
+          "aria-label": "Tenant document, JSON",
+          "aria-describedby": "json-problem",
+          "aria-invalid": String(state.jsonError !== null),
         });
-        editor.value = JSON.stringify(state.doc, null, 2);
+        editor.value = state.jsonText ?? JSON.stringify(state.doc, null, 2);
         editor.addEventListener("input", () => {
+          state.jsonText = editor.value;
+          const wasInvalid = state.jsonError !== null;
           try {
             const parsed = JSON.parse(editor.value);
+            if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed))
+              throw new Error("the document must be a JSON object");
             if (!state.isNew) parsed.id = state.doc.id;
             state.doc = parsed;
-            problem.hidden = true;
-            touch();
+            state.jsonError = null;
           } catch (error) {
-            problem.hidden = false;
-            problem.textContent = `Not valid JSON yet: ${error.message}`;
+            state.jsonError = error.message;
           }
+          touch();
+          problem.hidden = state.jsonError === null;
+          problem.textContent =
+            state.jsonError === null
+              ? ""
+              : `Not valid JSON: ${state.jsonError}. Save, Validate and the other tabs wait until it is fixed.`;
+          editor.setAttribute("aria-invalid", String(state.jsonError !== null));
+          if (wasInvalid !== (state.jsonError !== null)) renderBar();
         });
         return [
           el(
@@ -1563,27 +2068,64 @@
 
       const PANELS = { overview, plans, tools, knowledge, wording, document: documentTab };
 
+      const TENANT_ID = /^[a-z0-9][a-z0-9-]{1,40}$/;
+      const blockedReason = () => {
+        if (state.jsonError !== null)
+          return "The Document tab holds JSON that does not parse. Fix it first.";
+        if (state.saving) return "A save is already in progress.";
+        return null;
+      };
+      const idProblem = () =>
+        typeof state.doc.id === "string" && TENANT_ID.test(state.doc.id)
+          ? null
+          : "The tenant id must be 2 to 41 lowercase letters, digits or dashes, starting with a letter or digit.";
+
+      const conflictMessage = (isNew) =>
+        isNew
+          ? "A tenant with this id already exists. Choose another id, or open that tenant instead."
+          : "Someone else saved this tenant after you opened it. Your changes are not saved: copy them from the Document tab, reopen the tenant, and apply them again.";
+
+      const saveHeaders = () => {
+        if (state.isNew) return { "if-none-match": "*" };
+        return state.etag === null ? {} : { "if-match": state.etag };
+      };
+
       const save = async () => {
         if (state.doc === null) return;
+        const blocked = blockedReason() ?? idProblem();
+        if (blocked !== null) return say(blocked, true);
+        if (!commitToolEdit()) return;
+        const wasNew = state.isNew;
+        state.saving = true;
+        renderBar();
         try {
-          const result = await api(`/tenants/${state.doc.id}`, {
+          const result = await request(`/tenants/${state.doc.id}`, {
             method: "PUT",
             body: JSON.stringify(state.doc),
+            headers: saveHeaders(),
           });
           Object.assign(state, {
-            doc: result.tenant,
-            contracts: result.contracts,
+            doc: result.body.tenant,
+            contracts: result.body.contracts,
+            etag: result.etag,
             isNew: false,
             dirty: false,
             editing: null,
+            jsonText: null,
+            saving: false,
           });
-          await loadList();
+          remember(state.doc.id);
+          await loadList().catch(() => undefined);
           say("Saved. Changes reach every worker instance within thirty seconds.");
         } catch (error) {
-          say(error.message, true);
+          state.saving = false;
+          say(error.status === 412 ? conflictMessage(wasNew) : error.message, true);
         }
       };
       const validate = async () => {
+        const blocked = blockedReason();
+        if (blocked !== null) return say(blocked, true);
+        if (!commitToolEdit()) return;
         try {
           await api("/validate-tenant", { method: "POST", body: JSON.stringify(state.doc) });
           say("This document is valid. It is not saved yet.");
@@ -1604,13 +2146,14 @@
         input.oninput = () => {
           go.disabled = input.value !== targetId;
         };
-        go.onclick = async () => {
+        go.onclick = guarded(async () => {
           dialog.close();
           await api(`/tenants/${targetId}`, { method: "DELETE" });
-          Object.assign(state, { doc: null, dirty: false, notice: null, inspected: null });
+          Object.assign(state, { doc: null, dirty: false, inspected: null, jsonError: null });
+          remember(null);
           await loadList();
-          render();
-        };
+          say(`Deleted ${targetId} and its knowledge documents.`);
+        });
         dialog.showModal();
         input.focus();
       };
@@ -1636,9 +2179,113 @@
           ),
         );
 
+      const badgeText = () => {
+        if (state.isNew) return "New, not saved";
+        return state.dirty ? "Unsaved changes" : "Saved";
+      };
+
+      const editorBar = () => {
+        const blocked = blockedReason();
+        const reason =
+          state.jsonError !== null ? "Fix the JSON in the Document tab first" : undefined;
+        return el(
+          "div",
+          { class: "bar" },
+          el("h2", { id: "editor-title" }, state.doc.name || "Unnamed tenant"),
+          el(
+            "span",
+            { id: "badge", class: state.dirty ? "badge dirty" : "badge saved" },
+            badgeText(),
+          ),
+          el("span", { class: "spacer" }),
+          button("Validate", guarded(validate), {
+            disabled: blocked !== null,
+            title: reason,
+          }),
+          button(state.saving ? "Saving…" : "Save", guarded(save), {
+            class: "primary",
+            title: reason ?? "Save (⌘S / Ctrl+S)",
+            disabled: blocked !== null,
+            "aria-keyshortcuts": "Meta+S Control+S",
+          }),
+          state.isNew ? null : button("Delete", openDeleteDialog, { class: "danger" }),
+        );
+      };
+
+      const renderBar = () => {
+        const holder = $("editor-bar");
+        if (holder === null || state.doc === null) return;
+        holder.replaceChildren(editorBar());
+        for (const tab of document.querySelectorAll("[role=tab]")) {
+          tab.disabled = state.jsonError !== null && tab.dataset.tab !== "document";
+        }
+      };
+
+      const switchTab = (id) => {
+        if (id === state.tab) return;
+        if (state.jsonError !== null)
+          return say("The Document tab holds JSON that does not parse. Fix it first.", true);
+        state.tab = id;
+        state.jsonText = null;
+        state.notice = null;
+        render();
+        document.getElementById(`tab-${id}`)?.focus();
+      };
+
+      const tabKeys = (event) => {
+        const ids = TABS.map(([id]) => id);
+        const index = ids.indexOf(state.tab);
+        const moves = {
+          ArrowRight: index + 1,
+          ArrowLeft: index - 1,
+          Home: 0,
+          End: ids.length - 1,
+        };
+        if (!(event.key in moves)) return;
+        event.preventDefault();
+        switchTab(ids[(moves[event.key] + ids.length) % ids.length]);
+      };
+
+      const tabList = () =>
+        el(
+          "div",
+          {
+            class: "tabs",
+            role: "tablist",
+            "aria-label": "Tenant settings",
+            onkeydown: tabKeys,
+          },
+          ...TABS.map(([id, label]) =>
+            button(label, () => switchTab(id), {
+              role: "tab",
+              id: `tab-${id}`,
+              "data-tab": id,
+              "aria-controls": "tab-panel",
+              "aria-selected": String(state.tab === id),
+              tabindex: state.tab === id ? "0" : "-1",
+              disabled: state.jsonError !== null && id !== "document",
+            }),
+          ),
+        );
+
+      const panelContent = () => {
+        try {
+          return PANELS[state.tab]();
+        } catch (error) {
+          return [
+            el(
+              "p",
+              { class: "error", role: "alert" },
+              `This tab cannot show the document as it stands (${error.message}). Fix the document in the Document tab, or validate it to see what is missing.`,
+            ),
+          ];
+        }
+      };
+
       const render = () => {
         const editor = $("editor");
         renderList();
+        renderNotice();
         if (state.doc === null) {
           editor.replaceChildren(
             el(
@@ -1651,53 +2298,14 @@
           );
           return;
         }
-        const notice =
-          state.notice === null
-            ? null
-            : el(
-                "div",
-                { class: state.notice.bad ? "notice bad" : "notice", role: "status" },
-                state.notice.text,
-              );
-        const badge = el(
-          "span",
-          {
-            id: "badge",
-            class: state.dirty ? "badge dirty" : "badge saved",
-          },
-          state.isNew ? "New, not saved" : state.dirty ? "Unsaved changes" : "Saved",
-        );
         editor.replaceChildren(
-          ...[
-            el(
-              "div",
-              { class: "bar" },
-              el("h2", {}, state.doc.name || "Unnamed tenant"),
-              badge,
-              el("span", { class: "spacer" }),
-              button("Validate", validate),
-              button("Save", save, { class: "primary", title: "Save (⌘S / Ctrl+S)" }),
-              state.isNew ? null : button("Delete", openDeleteDialog, { class: "danger" }),
-            ),
-            notice,
-            el(
-              "div",
-              { class: "tabs", role: "tablist" },
-              ...TABS.map(([id, label]) =>
-                button(
-                  label,
-                  () => {
-                    state.tab = id;
-                    state.notice = null;
-                    state.editing = null;
-                    render();
-                  },
-                  { role: "tab", "aria-selected": String(state.tab === id) },
-                ),
-              ),
-            ),
-            el("div", { role: "tabpanel" }, ...PANELS[state.tab]()),
-          ].filter((node) => node !== null),
+          el("div", { class: "editor-bar", id: "editor-bar" }, editorBar()),
+          tabList(),
+          el(
+            "div",
+            { role: "tabpanel", id: "tab-panel", "aria-labelledby": `tab-${state.tab}` },
+            ...panelContent(),
+          ),
         );
       };
 
@@ -1713,9 +2321,13 @@
         );
         $("list").replaceChildren(
           ...visible.map((summary) => {
-            const item = button("", () => choose(summary.id), {
-              "aria-current": String(!state.isNew && state.doc?.id === summary.id),
-            });
+            const item = button(
+              "",
+              guarded(() => choose(summary.id)),
+              {
+                "aria-current": String(!state.isNew && state.doc?.id === summary.id),
+              },
+            );
             item.append(
               el("span", { class: "tenant-title" }, summary.name),
               el(
@@ -1733,25 +2345,45 @@
       };
 
       const leaving = () => !state.dirty || confirm("Leave without saving your changes?");
-      const open = (doc, isNew, contracts) => {
+      const remember = (id) => {
+        const url = new URL(location.href);
+        if (id === null) url.searchParams.delete("tenant");
+        else url.searchParams.set("tenant", id);
+        history.replaceState(null, "", url);
+      };
+      const open = (doc, isNew, contracts, etag = null) => {
         Object.assign(state, {
           doc,
           isNew,
           contracts,
+          etag,
           dirty: isNew,
           tab: "overview",
           notice: null,
           editing: null,
           documents: null,
           inspected: null,
-          docDraft: { id: "", title: "", plans: "", text: "" },
+          docDraft: blankDocDraft(),
+          jsonText: null,
+          jsonError: null,
+          saving: false,
+          evalSecret: "",
+          newPlan: "",
+          pairDrafts: {},
+          search: blankSearch(),
         });
+        remember(isNew ? null : doc.id);
         render();
       };
       const choose = async (id) => {
         if (!leaving()) return;
-        const loaded = await api(`/tenants/${id}`);
-        open(loaded.tenant, false, loaded.contracts);
+        try {
+          const loaded = await request(`/tenants/${id}`);
+          open(loaded.body.tenant, false, loaded.body.contracts, loaded.etag);
+        } catch (error) {
+          if (error.status === 404) remember(null);
+          failed(error.status === 404 ? new Error(`There is no tenant called ${id}.`) : error);
+        }
       };
       const loadList = async () => {
         state.summaries = await api("/tenants");
@@ -1764,7 +2396,10 @@
           render();
         } catch (error) {
           if (token() !== "") showSignin(error.message);
+          return;
         }
+        const linked = new URLSearchParams(location.search).get("tenant");
+        if (linked) await choose(linked);
       };
       const showSignin = (message) => {
         $("app").hidden = true;
@@ -1779,13 +2414,24 @@
         state.filter = event.target.value;
         renderList();
       });
-      $("new").addEventListener("click", async () => {
-        if (!leaving()) return;
-        const templates = await api("/templates");
-        Object.assign(state, { doc: null, dirty: false, notice: null, inspected: null });
-        renderList();
-        $("editor").replaceChildren(chooser(templates));
-      });
+      $("new").addEventListener(
+        "click",
+        guarded(async () => {
+          if (!leaving()) return;
+          const templates = await api("/templates");
+          Object.assign(state, {
+            doc: null,
+            dirty: false,
+            notice: null,
+            inspected: null,
+            jsonError: null,
+          });
+          remember(null);
+          renderList();
+          renderNotice();
+          $("editor").replaceChildren(chooser(templates));
+        }),
+      );
       $("signout").addEventListener("click", () => {
         sessionStorage.removeItem("admin-token");
         showSignin();
@@ -1799,8 +2445,12 @@
       window.addEventListener("keydown", (event) => {
         if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s" && state.doc) {
           event.preventDefault();
-          save();
+          guarded(save)();
         }
+      });
+      window.addEventListener("unhandledrejection", (event) => {
+        event.preventDefault();
+        failed(event.reason);
       });
       window.addEventListener("beforeunload", (event) => {
         if (state.dirty) event.preventDefault();

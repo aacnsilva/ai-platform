@@ -1,6 +1,7 @@
 export interface ChatStream {
   push: (text: string) => string;
   tool: () => void;
+  flush: () => string;
 }
 
 export interface ChatStreamOptions {
@@ -42,5 +43,15 @@ export const createChatStream = (options: ChatStreamOptions): ChatStream => {
     held = "";
   };
 
-  return { push, tool };
+  const flush = (): string => {
+    if (closed || open) {
+      return "";
+    }
+    open = true;
+    const piece = capped(held);
+    held = "";
+    return piece;
+  };
+
+  return { push, tool, flush };
 };

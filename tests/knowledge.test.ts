@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import { chunkText } from "../src/knowledge/chunk";
-import { bm25, cosine, fuse, rankedIndexes, tokenize } from "../src/knowledge/rank";
+import {
+  bm25,
+  bm25Stats,
+  cosine,
+  fuse,
+  inverseDocumentFrequency,
+  rankedIndexes,
+  termStats,
+  tokenize,
+} from "../src/knowledge/rank";
 import type { StoredChunk } from "../src/knowledge/search";
-import { searchChunks } from "../src/knowledge/search";
+import { chunkTerms, searchChunks } from "../src/knowledge/search";
 
 const chunk = (overrides: Partial<StoredChunk>): StoredChunk => ({
   documentId: "doc",
@@ -43,6 +52,34 @@ describe("chunking", () => {
     );
   });
 
+  it("carries the whole heading trail into the chunks of a nested section", () => {
+    const text = [
+      "# Bike",
+      "Intro to the bike.",
+      "## Brakes",
+      "Brake intro.",
+      "### Pads",
+      "Replace pads below one millimetre.",
+      "## Tyres",
+      "Pump them weekly.",
+      "# Rider",
+      "Wear a helmet.",
+    ].join("\n\n");
+    expect(chunkText(text, 1000)).toEqual([
+      "# Bike\n\nIntro to the bike.",
+      "# Bike\n## Brakes\n\nBrake intro.",
+      "# Bike > ## Brakes\n### Pads\n\nReplace pads below one millimetre.",
+      "# Bike\n## Tyres\n\nPump them weekly.",
+      "# Rider\n\nWear a helmet.",
+    ]);
+  });
+
+  it("prefixes a continued nested section with its full trail", () => {
+    const body = "Pads wear down. ".repeat(6).trim();
+    const chunks = chunkText(`# Bike\n\n## Brakes\n\n${body}\n\n${body}`, 120);
+    expect(chunks.at(-1)?.startsWith(`# Bike > ## Brakes\n${body}`)).toBe(true);
+  });
+
   it("returns nothing for blank text", () => {
     expect(chunkText(" \n\n \n", 100)).toEqual([]);
   });
@@ -69,6 +106,40 @@ describe("ranking", () => {
     const scores = bm25(tokenize("the pump"), documents);
     expect(rankedIndexes(scores)).toEqual([0, 1]);
     expect(scores[2]).toBe(0);
+  });
+
+  it("gives no weight to a term in nearly every passage of a large enough corpus", () => {
+    expect(inverseDocumentFrequency(5, 5)).toBe(0);
+    expect(inverseDocumentFrequency(9, 10)).toBe(0);
+    expect(inverseDocumentFrequency(4, 5)).toBeGreaterThan(0);
+    expect(inverseDocumentFrequency(3, 3)).toBeGreaterThan(0);
+    expect(inverseDocumentFrequency(0, 10)).toBeGreaterThan(inverseDocumentFrequency(2, 10));
+  });
+
+  it("does not rank passages that share only a common word with the query", () => {
+    const documents = [
+      "the pump raises the pressure",
+      "the saddle height",
+      "the chain needs oil",
+      "the brake pads wear",
+      "the tyre valve",
+    ].map(tokenize);
+    const scores = bm25(tokenize("the pump"), documents);
+    expect(rankedIndexes(scores)).toEqual([0]);
+  });
+
+  it("scores the same from precomputed term counts as from tokens", () => {
+    const documents = ["pump the tyre", "the pump pump", "saddle"].map(tokenize);
+    expect(bm25Stats(tokenize("pump tyre"), documents.map(termStats))).toEqual(
+      bm25(tokenize("pump tyre"), documents),
+    );
+    expect(termStats(tokenize("Pump the pump"))).toEqual({
+      counts: new Map([
+        ["pump", 2],
+        ["the", 1],
+      ]),
+      length: 3,
+    });
   });
 
   it("measures direction, not length, and refuses vectors of different sizes", () => {
@@ -119,6 +190,15 @@ describe("search", () => {
       queryVector: [1, 0],
     });
     expect(hits.map((hit) => hit.documentId)).toEqual(["same"]);
+  });
+
+  it("ranks from the cached term counts of a passage rather than its text", () => {
+    const cached = [
+      chunk({ documentId: "a", text: "unrelated", terms: chunkTerms("Title", "pump pressure") }),
+      chunk({ documentId: "b", text: "pump pressure", terms: chunkTerms("Title", "saddle") }),
+    ];
+    const hits = searchChunks(cached, { ...query, query: "pump" });
+    expect(hits.map((hit) => hit.documentId)).toEqual(["a"]);
   });
 
   it("returns nothing when nothing matches", () => {

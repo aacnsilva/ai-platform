@@ -1,4 +1,5 @@
-import { bm25, cosine, fuse, rankedIndexes, tokenize } from "./rank";
+import type { TermStats } from "./rank";
+import { bm25Stats, cosine, fuse, rankedIndexes, termStats, tokenize } from "./rank";
 
 export interface StoredChunk {
   documentId: string;
@@ -8,7 +9,7 @@ export interface StoredChunk {
   tags?: readonly string[] | null;
   model: string | null;
   vector: Float32Array | null;
-  tokens?: readonly string[];
+  terms?: TermStats;
 }
 
 export interface SearchInput {
@@ -48,12 +49,15 @@ const vectorScores = (chunks: readonly StoredChunk[], input: SearchInput): numbe
     return similarity >= MIN_SIMILARITY ? similarity : 0;
   });
 
+export const chunkTerms = (title: string, text: string): TermStats =>
+  termStats(tokenize(`${title} ${text}`));
+
+const termsOf = (chunk: StoredChunk): TermStats =>
+  chunk.terms ?? chunkTerms(chunk.title, chunk.text);
+
 export const searchChunks = (chunks: readonly StoredChunk[], input: SearchInput): Hit[] => {
   const visible = chunks.filter((chunk) => isVisible(chunk, input));
-  const keyword = bm25(
-    tokenize(input.query),
-    visible.map((chunk) => chunk.tokens ?? tokenize(`${chunk.title} ${chunk.text}`)),
-  );
+  const keyword = bm25Stats(tokenize(input.query), visible.map(termsOf));
   const order = fuse([rankedIndexes(keyword), rankedIndexes(vectorScores(visible, input))]);
   return order.slice(0, input.topK).flatMap((index) => {
     const chunk = visible[index];

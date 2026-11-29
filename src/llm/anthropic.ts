@@ -37,23 +37,48 @@ export class StreamStalled extends Error {
 
 type Params = Anthropic.MessageCreateParamsNonStreaming;
 
-const blockParam = (block: MessageBlock): Anthropic.ContentBlockParam => {
+type CacheMarker = { cache_control: typeof CACHED } | Record<string, never>;
+
+const markerFor = (cached: boolean): CacheMarker => (cached ? { cache_control: CACHED } : {});
+
+const blockParam = (block: MessageBlock, cached: boolean): Anthropic.ContentBlockParam => {
   if (block.type === "image") {
     return {
       type: "image",
       source: { type: "base64", media_type: block.mediaType, data: block.data },
+      ...markerFor(cached),
     };
   }
-  return block;
+  return { ...block, ...markerFor(cached) };
 };
 
-const messageParam = (message: ModelMessage): Anthropic.MessageParam => ({
-  role: message.role,
-  content: typeof message.content === "string" ? message.content : message.content.map(blockParam),
-});
+const blocksOf = (content: string | readonly MessageBlock[]): readonly MessageBlock[] =>
+  typeof content === "string" ? [{ type: "text", text: content }] : content;
+
+const cachedContent = (
+  content: string | readonly MessageBlock[],
+): Anthropic.ContentBlockParam[] => {
+  const blocks = blocksOf(content);
+  return blocks.map((block, index) => blockParam(block, index === blocks.length - 1));
+};
+
+const messageParam = (message: ModelMessage, cached: boolean): Anthropic.MessageParam => {
+  if (cached && message.content.length > 0) {
+    return { role: message.role, content: cachedContent(message.content) };
+  }
+  return {
+    role: message.role,
+    content:
+      typeof message.content === "string"
+        ? message.content
+        : message.content.map((block) => blockParam(block, false)),
+  };
+};
 
 const messagesFor = (request: ModelRequest): Anthropic.MessageParam[] => [
-  ...request.messages.map(messageParam),
+  ...request.messages.map((message, index) =>
+    messageParam(message, index === request.messages.length - 1),
+  ),
   ...(request.trailingReminder === undefined
     ? []
     : [{ role: "system" as const, content: request.trailingReminder }]),
@@ -124,8 +149,20 @@ const replyOf = (message: Anthropic.Message): ModelReply => {
   };
 };
 
+const isStreamStart = (event: Anthropic.MessageStreamEvent): boolean =>
+  event.type === "message_start" || event.type === "content_block_start";
+
 const isToolStart = (event: Anthropic.MessageStreamEvent): boolean =>
   event.type === "content_block_start" && event.content_block.type === "tool_use";
+
+const notifyStreamEvent = (event: Anthropic.MessageStreamEvent, listeners: Listeners): void => {
+  if (isStreamStart(event)) {
+    listeners.onStart?.();
+  }
+  if (isToolStart(event)) {
+    listeners.onTool?.();
+  }
+};
 
 const failureKindOf = (error: unknown): FailureKind => {
   if (error instanceof StreamStalled || error instanceof Anthropic.APIConnectionTimeoutError) {
@@ -187,9 +224,7 @@ export const createAnthropicProvider = (settings: AnthropicSettings): Provider =
         .on("text", (text) => listeners.onText?.(text))
         .on("streamEvent", (event) => {
           watch.touch();
-          if (isToolStart(event)) {
-            listeners.onTool?.();
-          }
+          notifyStreamEvent(event, listeners);
         })
         .finalMessage();
     } catch (error) {

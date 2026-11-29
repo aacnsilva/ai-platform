@@ -2,8 +2,9 @@ import { limitsOf } from "../agent/spend";
 import type { Env } from "../env";
 import { json, Rejection } from "../http/respond";
 import type { Window } from "../observability/aggregate";
-import { summarize } from "../observability/aggregate";
-import { listTenants } from "../tenants/registry";
+import { modelHealthOf, summarize } from "../observability/aggregate";
+import type { Metrics } from "../observability/metrics-object";
+import { listTenants, loadStoredTenant } from "../tenants/registry";
 import type { Tenant } from "../tenants/schema";
 import { assertAdmin } from "./auth";
 import { handleDocuments, isDocumentPath } from "./handle-documents";
@@ -28,19 +29,59 @@ const poolOf = async (env: Env, tenant: Tenant, now: number): Promise<Record<str
   return { id: tenant.id, name: tenant.name, tier: tenant.agent.tier, pool };
 };
 
+const REQUEST_ID = /^[A-Za-z0-9-]{1,64}$/;
+
+const tenantsFor = async (env: Env, tenantFilter: string | null): Promise<Tenant[]> => {
+  if (tenantFilter === null || tenantFilter === "") {
+    return listTenants(env);
+  }
+  const tenant = await loadStoredTenant(env, tenantFilter);
+  return tenant === null ? [] : [tenant];
+};
+
+const healthOf = async (env: Env, now: number): Promise<unknown> => {
+  const health = env.MODEL_HEALTH.get(env.MODEL_HEALTH.idFromName("global"));
+  return health.snapshot().then(
+    (state) => modelHealthOf(state, now),
+    () => null,
+  );
+};
+
+const metricsStore = (env: Env): DurableObjectStub<Metrics> =>
+  env.METRICS.get(env.METRICS.idFromName("global"));
+
+const lookup = async (env: Env, requestId: string): Promise<Response> => {
+  if (!REQUEST_ID.test(requestId)) {
+    throw new Rejection(400, "bad_request_id");
+  }
+  return json({ requestId, events: await metricsStore(env).byRequestId(requestId) }, 200);
+};
+
 const metrics = async (request: Request, env: Env): Promise<Response> => {
   const url = new URL(request.url);
+  const requestId = url.searchParams.get("requestId");
+  if (requestId !== null) {
+    return lookup(env, requestId);
+  }
   const now = Date.now();
   const window = windowFor(url, now);
   const tenantFilter = url.searchParams.get("tenant");
   const traffic = url.searchParams.get("traffic");
-  const store = env.METRICS.get(env.METRICS.idFromName("global"));
-  const [selected, tenants] = await Promise.all([
-    store.since({ since: window.since, tenant: tenantFilter, traffic }),
-    listTenants(env),
+  const [selected, tenants, health] = await Promise.all([
+    metricsStore(env).since({ since: window.since, tenant: tenantFilter, traffic }),
+    tenantsFor(env, tenantFilter),
+    healthOf(env, now),
   ]);
   const pools = await Promise.all(tenants.map((tenant) => poolOf(env, tenant, now)));
-  return json({ ...summarize(selected, window), tenants: pools }, 200);
+  return json(
+    {
+      ...summarize(selected.events, window),
+      truncated: selected.truncated,
+      tenants: pools,
+      health,
+    },
+    200,
+  );
 };
 
 export const handleAdminApi = async (request: Request, env: Env): Promise<Response> => {

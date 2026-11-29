@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 
 import type { Env } from "../env";
+import { capNewestFirst } from "./aggregate";
 import type { RunEvent } from "./events";
 
 const RETENTION_MS = 35 * 24 * 60 * 60 * 1000;
@@ -28,6 +29,9 @@ const CREATE_TABLE = `
   )`;
 const CREATE_INDEX = "CREATE INDEX IF NOT EXISTS events_at ON events (at)";
 const CREATE_TENANT_INDEX = "CREATE INDEX IF NOT EXISTS events_tenant_at ON events (tenant, at)";
+const CREATE_REQUEST_INDEX = "CREATE INDEX IF NOT EXISTS events_request ON events (request_id)";
+const SELECT_REQUEST = "SELECT * FROM events WHERE request_id = ? ORDER BY at DESC LIMIT ?";
+const MAX_LOOKUP_ROWS = 20;
 const ADD_EVALUATED = "ALTER TABLE events ADD COLUMN evaluated INTEGER NOT NULL DEFAULT 0";
 const HAS_EVALUATED = "SELECT 1 FROM pragma_table_info('events') WHERE name = 'evaluated'";
 const INSERT = `INSERT INTO events (
@@ -40,6 +44,11 @@ export interface MetricsQuery {
   since: number;
   tenant?: string | null;
   traffic?: string | null;
+}
+
+export interface MetricsSelection {
+  events: RunEvent[];
+  truncated: boolean;
 }
 
 type Row = Record<string, SqlStorageValue>;
@@ -81,7 +90,7 @@ const whereOf = (query: MetricsQuery): { sql: string; args: SqlStorageValue[] } 
   } else if (query.traffic === "evals") {
     clauses.push("evaluated = 1");
   }
-  args.push(MAX_ROWS);
+  args.push(MAX_ROWS + 1);
   return {
     sql: `SELECT * FROM events WHERE ${clauses.join(" AND ")} ORDER BY at DESC LIMIT ?`,
     args,
@@ -96,6 +105,7 @@ export class Metrics extends DurableObject<Env> {
     ctx.storage.sql.exec(CREATE_TABLE);
     ctx.storage.sql.exec(CREATE_INDEX);
     ctx.storage.sql.exec(CREATE_TENANT_INDEX);
+    ctx.storage.sql.exec(CREATE_REQUEST_INDEX);
     if (ctx.storage.sql.exec(HAS_EVALUATED).toArray().length === 0) {
       ctx.storage.sql.exec(ADD_EVALUATED);
     }
@@ -127,13 +137,17 @@ export class Metrics extends DurableObject<Env> {
     }
   }
 
-  since(input: number | MetricsQuery): RunEvent[] {
+  since(input: number | MetricsQuery): MetricsSelection {
     const query = typeof input === "number" ? { since: input } : input;
     const { sql, args } = whereOf(query);
+    const capped = capNewestFirst(this.ctx.storage.sql.exec<Row>(sql, ...args).toArray(), MAX_ROWS);
+    return { events: capped.rows.map(eventOf), truncated: capped.truncated };
+  }
+
+  byRequestId(requestId: string): RunEvent[] {
     return this.ctx.storage.sql
-      .exec<Row>(sql, ...args)
+      .exec<Row>(SELECT_REQUEST, requestId, MAX_LOOKUP_ROWS)
       .toArray()
-      .reverse()
       .map(eventOf);
   }
 }

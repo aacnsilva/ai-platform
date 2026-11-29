@@ -16,7 +16,9 @@ npx vitest run --config e2e/vitest.config.ts session turns
 
 - The second turn of a session reaches the model with the first.
 - A session is readable, continuable and deletable only by the subject who owns it. Anyone else
-  gets 404, the same as a session that does not exist.
+  gets 404, the same as a session that does not exist. Ownership is checked before any message is
+  loaded, and `DELETE` never loads messages.
+- A tenant whose agent is not `stored` never shows a session: `GET` answers 404 `not_found`.
 - A fetch tool is run by the runtime inside one request and one message, only against its own
   address: path tricks and other hosts are refused before any request is made.
 - When a reply mixes runtime-run and client-run tools, the runtime waits for the client and

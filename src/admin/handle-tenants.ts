@@ -3,7 +3,8 @@ import { z } from "zod";
 import type { Env } from "../env";
 import { readBoundedText } from "../http/read-body";
 import { json, Rejection } from "../http/respond";
-import { deleteTenant, listTenants, loadStoredTenant, saveTenant } from "../tenants/registry";
+import { preconditionsOf } from "../tenants/etag";
+import { deleteTenant, listTenants, loadVersionedTenant, saveTenant } from "../tenants/registry";
 import type { Tenant } from "../tenants/schema";
 import { tenantSchema } from "../tenants/schema";
 import { contractHash } from "../tools/contract-hash";
@@ -57,12 +58,15 @@ const summaryOf = (tenant: Tenant): Record<string, unknown> => ({
 const list = async (env: Env): Promise<Response> =>
   json((await listTenants(env)).map(summaryOf), 200);
 
+const etagHeader = (etag: string): Headers => new Headers({ etag });
+
 const get = async (env: Env, id: string): Promise<Response> => {
-  const tenant = await loadStoredTenant(env, id);
-  if (tenant === null) {
+  const stored = await loadVersionedTenant(env, id);
+  if (stored === null) {
     throw new Rejection(404, "not_found");
   }
-  return json({ tenant, contracts: await contractSummaries(tenant) }, 200);
+  const { tenant, etag } = stored;
+  return json({ tenant, contracts: await contractSummaries(tenant) }, 200, etagHeader(etag));
 };
 
 const put = async (request: Request, env: Env, id: string): Promise<Response> => {
@@ -72,8 +76,12 @@ const put = async (request: Request, env: Env, id: string): Promise<Response> =>
       message: "The id in the document must match the address it is saved to.",
     });
   }
-  await saveTenant(env, tenant);
-  return json({ ok: true, id, tenant, contracts: await contractSummaries(tenant) }, 200);
+  const saved = await saveTenant(env, tenant, preconditionsOf(request.headers));
+  if (!saved.ok) {
+    return json({ error: saved.error }, 412);
+  }
+  const body = { ok: true, id, tenant, contracts: await contractSummaries(tenant) };
+  return json(body, 200, etagHeader(saved.etag));
 };
 
 const validate = async (request: Request): Promise<Response> => {

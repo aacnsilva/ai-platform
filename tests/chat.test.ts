@@ -250,6 +250,29 @@ describe("held stream", () => {
   });
 });
 
+describe("held stream at the end of a turn", () => {
+  it("lets a reply shorter than the hold out when the turn ends without a tool call", () => {
+    const stream = createChatStream({ holdChars: 120, maxChars: 100 });
+    expect(stream.push("  Yes, it is.")).toBe("");
+    expect(stream.flush()).toBe("Yes, it is.");
+    expect(stream.flush()).toBe("");
+    expect(stream.push(" more")).toBe(" more");
+  });
+
+  it("flushes nothing after a tool call, nothing already sent, and never past the cap", () => {
+    const calling = createChatStream({ holdChars: 120, maxChars: 100 });
+    calling.push("Let me look");
+    calling.tool();
+    expect(calling.flush()).toBe("");
+    const open = createChatStream({ holdChars: 3, maxChars: 100 });
+    expect(open.push("long enough")).toBe("long enough");
+    expect(open.flush()).toBe("");
+    const capped = createChatStream({ holdChars: 120, maxChars: 4 });
+    capped.push("short reply");
+    expect(capped.flush()).toBe("shor");
+  });
+});
+
 describe("session history", () => {
   const exchange = (label: string): ModelMessage[] => [
     { role: "user", content: `question ${label} ${"x".repeat(100)}` },

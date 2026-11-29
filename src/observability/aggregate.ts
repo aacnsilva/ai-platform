@@ -1,3 +1,5 @@
+import type { BreakerState, Circuit } from "../llm/breaker";
+import { FAILURE_WINDOW_MS, OPEN_MS } from "../llm/breaker";
 import type { RunEvent } from "./events";
 
 export type OutcomeClass = "answered" | "guarded" | "limited" | "rejected" | "failed";
@@ -165,4 +167,63 @@ export const summarize = (events: readonly RunEvent[], window: Window): Summary 
   buckets: bucketsOf(events, window),
   outcomes: outcomesOf(events),
   recent: events.slice(-RECENT_LIMIT).reverse(),
+});
+
+export type CircuitStatus = "open" | "trial" | "degraded";
+
+export interface ModelHealthEntry {
+  model: string;
+  status: CircuitStatus;
+  recentFailures: number;
+  openedAt: number | null;
+  closesAt: number | null;
+}
+
+const statusOf = (circuit: Circuit, recentFailures: number, now: number): CircuitStatus | null => {
+  const sinceOpened = circuit.openedAt === null ? null : now - circuit.openedAt;
+  if (sinceOpened !== null && sinceOpened < OPEN_MS) {
+    return "open";
+  }
+  if (sinceOpened !== null && sinceOpened < OPEN_MS + FAILURE_WINDOW_MS) {
+    return "trial";
+  }
+  return recentFailures > 0 ? "degraded" : null;
+};
+
+const entryOf = (model: string, circuit: Circuit, now: number): ModelHealthEntry[] => {
+  const recentFailures = circuit.failures.filter((at) => now - at < FAILURE_WINDOW_MS).length;
+  const status = statusOf(circuit, recentFailures, now);
+  if (status === null) {
+    return [];
+  }
+  return [
+    {
+      model,
+      status,
+      recentFailures,
+      openedAt: circuit.openedAt,
+      closesAt: status === "open" && circuit.openedAt !== null ? circuit.openedAt + OPEN_MS : null,
+    },
+  ];
+};
+
+const STATUS_ORDER: Record<CircuitStatus, number> = { open: 0, trial: 1, degraded: 2 };
+
+export const modelHealthOf = (state: BreakerState, now: number): ModelHealthEntry[] =>
+  Object.entries(state)
+    .flatMap(([model, circuit]) => entryOf(model, circuit, now))
+    .sort(
+      (left, right) =>
+        STATUS_ORDER[left.status] - STATUS_ORDER[right.status] ||
+        left.model.localeCompare(right.model),
+    );
+
+export interface Capped<T> {
+  rows: T[];
+  truncated: boolean;
+}
+
+export const capNewestFirst = <T>(newestFirst: readonly T[], max: number): Capped<T> => ({
+  rows: newestFirst.slice(0, max).reverse(),
+  truncated: newestFirst.length > max,
 });

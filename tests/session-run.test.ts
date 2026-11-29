@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import course from "../examples/tenants/course.tenant.json" with { type: "json" };
 import type { Begun, SessionPort, SessionTurn, TurnCommit } from "../src/agent/session-run";
-import { runSessionTurn } from "../src/agent/session-run";
+import { runSessionTurn, toolResultsWillBeUsed } from "../src/agent/session-run";
 import { Rejection } from "../src/http/respond";
 import { createBreaker } from "../src/llm/breaker";
 import type { ModelMessage, ModelReply, ModelRequest, ReplyBlock } from "../src/llm/provider";
@@ -112,8 +112,24 @@ interface Scene {
   run: (content: SessionTurn["input"], caller?: Caller) => Promise<unknown>;
 }
 
-const sceneWith = (script: Script, input: Record<string, unknown> = {}): Scene => {
-  const tenant = tenantWith(input);
+interface SceneOptions {
+  maxRounds?: number;
+  onSearch?: (query: string) => void;
+}
+
+const sceneWith = (
+  script: Script,
+  input: Record<string, unknown> = {},
+  options: SceneOptions = {},
+): Scene => {
+  const base = tenantWith(input);
+  const tenant =
+    options.maxRounds === undefined
+      ? base
+      : tenantSchema.parse({
+          ...course,
+          agent: { ...course.agent, input, maxRounds: options.maxRounds },
+        });
   const agent = tenant.agent as ChatAgent;
   const contract = agent.contracts[0];
   if (contract === undefined) {
@@ -167,7 +183,10 @@ const sceneWith = (script: Script, input: Record<string, unknown> = {}): Scene =
       allowedHosts: [],
       maxChars: 1000,
       fetcher: () => Promise.reject(new Error("no network in unit tests")),
-      searchKnowledge: () => Promise.resolve([]),
+      searchKnowledge: (query) => {
+        options.onSearch?.(query);
+        return Promise.resolve([]);
+      },
     },
     listenersForRound: () => ({}),
   });
@@ -185,7 +204,40 @@ const showCard = (id: string): ReplyBlock[] => [
   { type: "tool_use", id, name: "show_card", input: { title: "Hello" } },
 ];
 
+const searchFor = (id: string): ReplyBlock[] => [
+  { type: "tool_use", id, name: "search_knowledge", input: { query: id } },
+];
+
+describe("round budget", () => {
+  it("runs server tools only when a later model round will read their results", () => {
+    expect(toolResultsWillBeUsed({ round: 0, toolRounds: 0, maxRounds: 2 }, false)).toBe(true);
+    expect(toolResultsWillBeUsed({ round: 1, toolRounds: 1, maxRounds: 2 }, false)).toBe(false);
+    expect(toolResultsWillBeUsed({ round: 0, toolRounds: 1, maxRounds: 2 }, false)).toBe(true);
+  });
+
+  it("hands back to the client while the turn's total tool rounds stay under the limit", () => {
+    expect(toolResultsWillBeUsed({ round: 1, toolRounds: 1, maxRounds: 2 }, true)).toBe(true);
+    expect(toolResultsWillBeUsed({ round: 0, toolRounds: 2, maxRounds: 2 }, true)).toBe(false);
+  });
+});
+
 describe("stored session turn", () => {
+  it("does not run server tools on the last round when nothing would read their results", async () => {
+    const searched: string[] = [];
+    let round = 0;
+    const scene = sceneWith(
+      () => {
+        round += 1;
+        return searchFor(`k${String(round)}`);
+      },
+      {},
+      { maxRounds: 2, onSearch: (query) => searched.push(query) },
+    );
+    expect(await scene.run(ask("loop"))).toMatchObject({ status: 502, outcome: "too_many_rounds" });
+    expect(scene.requests).toHaveLength(2);
+    expect(searched).toEqual(["k1"]);
+  });
+
   it("refuses a second turn on a busy session before any model call is paid for", async () => {
     let letFirstFinish = (): void => undefined;
     const gate = new Promise<void>((resolve) => {

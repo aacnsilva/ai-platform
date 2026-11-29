@@ -12,7 +12,7 @@
         --surface-2: #fafaf8;
         --ink: #111110;
         --ink-2: #52514e;
-        --muted: #82807a;
+        --muted: #6b6963;
         --grid: #e8e7e1;
         --axis: #c6c4ba;
         --border: rgba(17, 17, 16, 0.1);
@@ -25,7 +25,16 @@
         --s3: #1baf7a;
         --s4: #d69000;
         --s5: #d6457b;
-        --critical: #d03b3b;
+        --s6: #7d55d6;
+        --critical: #c02f2f;
+        --s1-ink: #1d5eae;
+        --s2-ink: #a5421a;
+        --s3-ink: #0b6e4a;
+        --s4-ink: #7d5400;
+        --s5-ink: #a62a59;
+        --s6-ink: #5b38ad;
+        --critical-ink: #a82626;
+        --s6-bg: rgba(125, 85, 214, 0.12);
         --s1-bg: rgba(42, 120, 214, 0.12);
         --s2-bg: rgba(235, 104, 52, 0.12);
         --s3-bg: rgba(27, 175, 122, 0.12);
@@ -41,7 +50,7 @@
           --surface-2: #1d1d1b;
           --ink: #f2f1ee;
           --ink-2: #b8b6ad;
-          --muted: #84827a;
+          --muted: #9a988f;
           --grid: #272724;
           --axis: #3a3a36;
           --border: rgba(255, 255, 255, 0.09);
@@ -54,7 +63,16 @@
           --s3: #22b884;
           --s4: #e0a01c;
           --s5: #e56393;
+          --s6: #a387f0;
           --critical: #ef5350;
+          --s1-ink: #7ab3f5;
+          --s2-ink: #f59a73;
+          --s3-ink: #4fd3a3;
+          --s4-ink: #f0bd55;
+          --s5-ink: #f08fb3;
+          --s6-ink: #c2adf7;
+          --critical-ink: #ff8a87;
+          --s6-bg: rgba(163, 135, 240, 0.17);
           --s1-bg: rgba(75, 150, 240, 0.16);
           --s2-bg: rgba(235, 109, 60, 0.16);
           --s3-bg: rgba(34, 184, 132, 0.16);
@@ -309,8 +327,57 @@
         border-color: var(--critical);
       }
       .tile.alert .sub {
-        color: var(--critical);
+        color: var(--critical-ink);
         font-weight: 500;
+      }
+      .tile.warn {
+        border-color: var(--s4);
+      }
+      .tile.warn .sub {
+        color: var(--s4-ink);
+        font-weight: 500;
+      }
+      .banner-note {
+        background: var(--s4-bg);
+        border: 1px solid var(--s4);
+        color: var(--ink);
+        border-radius: 10px;
+        padding: 9px 12px;
+        margin: 0 0 14px;
+        font-size: 13px;
+      }
+      .health {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 14px;
+        margin-bottom: 14px;
+      }
+      .health h2 {
+        margin: 0;
+      }
+      .tenant-link {
+        color: inherit;
+        font-weight: 550;
+        text-decoration: underline;
+        text-decoration-color: var(--border-strong);
+        text-underline-offset: 3px;
+      }
+      .tenant-link:hover {
+        text-decoration-color: currentColor;
+      }
+      .filter-button {
+        min-height: 0;
+        padding: 2px 9px;
+        font-size: 12px;
+      }
+      .filter-button[aria-pressed="true"] {
+        background: var(--ink);
+        color: var(--surface);
+        border-color: var(--ink);
+      }
+      .lookup {
+        margin-top: 10px;
       }
       .grid {
         display: grid;
@@ -384,9 +451,6 @@
       tbody tr:hover td {
         background: var(--wash);
       }
-      tr.clickable {
-        cursor: pointer;
-      }
       tr.active td {
         background: var(--s1-bg);
       }
@@ -406,23 +470,23 @@
       }
       .pill.answered {
         background: var(--s1-bg);
-        color: var(--s1);
+        color: var(--s1-ink);
       }
       .pill.guarded {
         background: var(--s2-bg);
-        color: var(--s2);
+        color: var(--s2-ink);
       }
       .pill.limited {
-        background: var(--s3-bg);
-        color: var(--s3);
+        background: var(--s6-bg);
+        color: var(--s6-ink);
       }
       .pill.rejected {
         background: var(--s4-bg);
-        color: var(--s4);
+        color: var(--s4-ink);
       }
       .pill.failed {
         background: var(--s5-bg);
-        color: var(--s5);
+        color: var(--s5-ink);
       }
       .pill.eval {
         background: var(--wash-strong);
@@ -430,11 +494,15 @@
       }
       .pill.paused {
         background: var(--critical-bg);
-        color: var(--critical);
+        color: var(--critical-ink);
+      }
+      .pill.near {
+        background: var(--s4-bg);
+        color: var(--s4-ink);
       }
       .pill.ok {
         background: var(--s3-bg);
-        color: var(--s3);
+        color: var(--s3-ink);
       }
       .copy-id {
         border: 1px solid transparent;
@@ -539,14 +607,14 @@
         flex: 1;
       }
       .error {
-        color: var(--critical);
+        color: var(--critical-ink);
         font-size: 13px;
         margin: 8px 0 0;
       }
       .banner-error {
         background: var(--critical-bg);
         border: 1px solid var(--critical);
-        color: var(--critical);
+        color: var(--critical-ink);
         border-radius: 10px;
         padding: 9px 12px;
         margin: 0 0 14px;
@@ -592,7 +660,7 @@
           <span class="spacer"></span>
           <span class="status-meta">
             <span id="live-dot" class="live-dot" aria-hidden="true"></span>
-            <span id="updated" aria-live="polite"></span>
+            <span id="updated"></span>
           </span>
           <button id="signout" type="button">Sign out</button>
         </header>
@@ -614,8 +682,16 @@
         </div>
 
         <p id="load-error" class="banner-error" role="alert" hidden></p>
+        <p id="truncated" class="banner-note" role="status" hidden></p>
 
-        <div class="tiles" id="tiles"></div>
+        <div class="tiles" id="tiles" aria-busy="true">
+          <p class="empty card tile" style="grid-column: 1 / -1">Loading metrics…</p>
+        </div>
+
+        <section class="card health" id="health" aria-labelledby="health-title">
+          <h2 id="health-title">Model health</h2>
+          <span class="note" id="health-body">Loading…</span>
+        </section>
 
         <div class="grid">
           <section class="card">
@@ -638,7 +714,7 @@
           <section class="card">
             <div class="card-head">
               <h2>Monthly pools</h2>
-              <span class="note">Click a tenant to filter</span>
+              <span class="note">A name opens its settings; Filter shows only that tenant</span>
             </div>
             <p class="note" style="margin-bottom: 8px">
               Spent and reserved against each tenant's pool for the current UTC month.
@@ -676,6 +752,7 @@
             />
           </div>
           <div class="scroll"><table id="recent"></table></div>
+          <div id="lookup" class="lookup" hidden></div>
         </section>
       </div>
       <div id="tooltip" hidden></div>
@@ -693,7 +770,7 @@
       const CLASSES = [
         ["answered", "Answered", "var(--s1)"],
         ["guarded", "Guarded", "var(--s2)"],
-        ["limited", "Limited", "var(--s3)"],
+        ["limited", "Limited", "var(--s6)"],
         ["rejected", "Rejected", "var(--s4)"],
         ["failed", "Failed", "var(--s5)"],
       ];
@@ -703,16 +780,29 @@
         ["ttftP50", "First text, median", "var(--s3)"],
       ];
       const BOX = { width: 720, height: 230, left: 48, right: 12, top: 10, bottom: 24 };
+      const params = new URLSearchParams(location.search);
+      const hoursParam = Number(params.get("hours"));
       const state = {
-        hours: 24,
-        tenant: "",
-        traffic: "",
+        hours: RANGES.some(([, hours]) => hours === hoursParam) ? hoursParam : 24,
+        tenant: params.get("tenant") ?? "",
+        traffic: ["real", "evals"].includes(params.get("traffic")) ? params.get("traffic") : "",
         logClass: "",
-        logQuery: "",
+        logQuery: params.get("q") ?? "",
         tenantSignature: "",
+        tenantOptions: [],
         lastSummary: null,
         timer: 0,
+        sequence: 0,
+        inFlight: null,
+        lookupTimer: 0,
+        lookupSequence: 0,
+        lookup: null,
       };
+      const REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/;
+      const FAILED_ALERT_SHARE = 0.05;
+      const FAILED_ALERT_MIN = 3;
+      const POOL_WARN = 0.8;
+      const POOL_CRITICAL = 0.95;
       const $ = (id) => document.getElementById(id);
       const tooltip = $("tooltip");
 
@@ -1056,6 +1146,13 @@
         host.replaceChildren(thead, tbody);
       };
 
+      const poolShare = (pool) =>
+        pool.poolNanoEur === 0 ? 0 : (pool.spentNanoEur + pool.reservedNanoEur) / pool.poolNanoEur;
+      const poolStatus = (pool) => {
+        if (!pool.accepting) return ["paused", "Paused"];
+        if (poolShare(pool) >= POOL_WARN) return ["near", "Near limit"];
+        return ["ok", "Accepting"];
+      };
       const meter = (pool) => {
         const bar = el("div", {
           class: "meter",
@@ -1064,16 +1161,18 @@
         });
         const share = (value) =>
           `${pool.poolNanoEur === 0 ? 0 : Math.min(100, (value / pool.poolNanoEur) * 100)}%`;
+        const used = poolShare(pool);
+        const color = used >= POOL_CRITICAL ? "--critical" : used >= POOL_WARN ? "--s4" : "--s1";
         const spent = el("span");
-        spent.style.cssText = `width:${share(pool.spentNanoEur)};background:var(--s1)`;
+        spent.style.cssText = `width:${share(pool.spentNanoEur)};background:var(${color})`;
         const reserved = el("span");
         reserved.style.cssText = `width:${share(pool.reservedNanoEur)};background:var(--s2)`;
         bar.append(spent, reserved);
         return bar;
       };
 
-      const tile = (label, value, sub, alert = false) => {
-        const card = el("div", { class: alert ? "card tile alert" : "card tile" });
+      const tile = (label, value, sub, signal = "") => {
+        const card = el("div", { class: signal === "" ? "card tile" : `card tile ${signal}` });
         card.append(
           el("div", { class: "label" }, label),
           el("div", { class: "value" }, value),
@@ -1128,44 +1227,139 @@
             ["Response", true],
             ["First text", true],
             ["Tokens in", true],
-            ["Cached", true],
+            ["Cache read", true],
+            ["Cache write", true],
             ["Tokens out", true],
+            ["Attempts", true],
             ["Cost", true],
             ["Request"],
           ],
-          filtered.map((event) => {
-            const cls = classifyEvent(event);
-            return [
-              timeCell(event.at),
-              el("span", { class: "mono" }, event.tenant),
-              event.evaluated ? el("span", { class: "pill eval" }, "eval") : "",
-              el("span", { class: `pill ${cls}` }, event.outcome),
-              event.status,
-              el("span", { class: "mono" }, event.model ?? "–"),
-              ms(event.latencyMs),
-              ms(event.ttftMs),
-              whole.format(event.inputTokens),
-              whole.format(event.cacheReadTokens),
-              whole.format(event.outputTokens),
-              euros(event.costNanoEur),
-              copyButton(event.requestId),
-            ];
-          }),
+          filtered.map(eventCells),
           summary.recent.length === 0
             ? "Nothing in this window."
-            : "No recent requests match the current filter.",
+            : REQUEST_ID.test(query)
+              ? "Not among the most recent. Looking it up by request id below."
+              : "No recent requests match the current filter.",
+        );
+        scheduleLookup(filtered.length === 0 ? state.logQuery.trim() : "");
+      };
+
+      const attemptsCell = (attempts) => {
+        if (attempts <= 1) return whole.format(attempts);
+        const fallbacks = attempts - 1;
+        return el(
+          "span",
+          { class: "pill rejected", title: `${fallbacks} fallback(s) to another model` },
+          `${attempts} (${fallbacks} fallback${fallbacks === 1 ? "" : "s"})`,
         );
       };
 
-      const render = (summary) => {
-        state.lastSummary = summary;
+      const eventCells = (event) => [
+        timeCell(event.at),
+        el("span", { class: "mono" }, event.tenant),
+        event.evaluated ? el("span", { class: "pill eval" }, "eval") : "",
+        el("span", { class: `pill ${classifyEvent(event)}` }, event.outcome),
+        event.status,
+        el("span", { class: "mono" }, event.model ?? "–"),
+        ms(event.latencyMs),
+        ms(event.ttftMs),
+        whole.format(event.inputTokens),
+        whole.format(event.cacheReadTokens),
+        whole.format(event.cacheWriteTokens ?? 0),
+        whole.format(event.outputTokens),
+        attemptsCell(event.attempts),
+        euros(event.costNanoEur),
+        copyButton(event.requestId),
+      ];
+
+      const LOOKUP_COLUMNS = [
+        ["Date & time"],
+        ["Tenant"],
+        ["Kind"],
+        ["Outcome"],
+        ["Status", true],
+        ["Model"],
+        ["Response", true],
+        ["First text", true],
+        ["Tokens in", true],
+        ["Cache read", true],
+        ["Cache write", true],
+        ["Tokens out", true],
+        ["Attempts", true],
+        ["Cost", true],
+        ["Request"],
+      ];
+
+      const renderLookup = () => {
+        const host = $("lookup");
+        const found = state.lookup;
+        host.hidden = found === null;
+        if (found === null) return;
+        const heading = el(
+          "p",
+          { class: "note", role: "status" },
+          found.error
+            ? `Could not look up ${found.requestId}: ${found.error}`
+            : found.events.length === 0
+              ? `No stored request has the id ${found.requestId}. Request ids must match exactly; requests older than 35 days are pruned.`
+              : `Found by exact request id, in any time range and for any tenant:`,
+        );
+        const wrap = el("div", { class: "scroll" });
+        const holder = el("table");
+        wrap.append(holder);
+        host.replaceChildren(heading, ...(found.events?.length > 0 ? [wrap] : []));
+        if (found.events?.length > 0)
+          table(holder, LOOKUP_COLUMNS, found.events.map(eventCells), "");
+      };
+
+      const lookupRequest = async (requestId) => {
+        const sequence = ++state.lookupSequence;
+        try {
+          const response = await fetch(`/admin/api/metrics?${new URLSearchParams({ requestId })}`, {
+            headers: { authorization: `Bearer ${token()}` },
+          });
+          const body = await response.json().catch(() => ({}));
+          if (sequence !== state.lookupSequence) return;
+          state.lookup = response.ok
+            ? { requestId, events: body.events ?? [] }
+            : { requestId, error: body.message ?? `the server answered ${response.status}` };
+        } catch (error) {
+          if (sequence !== state.lookupSequence) return;
+          state.lookup = { requestId, error: error.message };
+        }
+        renderLookup();
+      };
+
+      const scheduleLookup = (candidate) => {
+        clearTimeout(state.lookupTimer);
+        if (!REQUEST_ID.test(candidate)) {
+          state.lookupSequence += 1;
+          state.lookup = null;
+          renderLookup();
+          return;
+        }
+        if (state.lookup?.requestId === candidate) return;
+        state.lookupTimer = setTimeout(() => lookupRequest(candidate), 350);
+      };
+
+      const failedSignal = (totals) => {
+        const failed = totals.counts.failed;
+        if (failed === 0 || totals.requests === 0) return "";
+        return failed >= FAILED_ALERT_MIN && failed / totals.requests >= FAILED_ALERT_SHARE
+          ? "alert"
+          : "warn";
+      };
+
+      const failedText = (totals) =>
+        totals.counts.failed === 0
+          ? "none failed"
+          : `${whole.format(totals.counts.failed)} failed (${percent(totals.counts.failed / totals.requests)})`;
+
+      const renderTiles = (summary, shown) => {
         const { totals } = summary;
-        const shown =
-          state.tenant === ""
-            ? summary.tenants
-            : summary.tenants.filter((entry) => entry.id === state.tenant);
         const spent = shown.reduce((sum, entry) => sum + entry.pool.spentNanoEur, 0);
         const pool = shown.reduce((sum, entry) => sum + entry.pool.poolNanoEur, 0);
+        $("tiles").setAttribute("aria-busy", "false");
         $("tiles").replaceChildren(
           tile(
             "Requests",
@@ -1175,8 +1369,8 @@
           tile(
             "Answered",
             percent(totals.requests === 0 ? null : totals.counts.answered / totals.requests),
-            `${whole.format(totals.counts.failed)} failed`,
-            totals.counts.failed > 0,
+            failedText(totals),
+            failedSignal(totals),
           ),
           tile("Response time", ms(totals.latencyP50), `95th percentile ${ms(totals.latencyP95)}`),
           tile("First text", ms(totals.ttftP50), `95th percentile ${ms(totals.ttftP95)}`),
@@ -1187,8 +1381,94 @@
           ),
           tile("Prompt cache", percent(totals.cacheHitRatio), "of prompt tokens read from cache"),
         );
-        drawOutcomes(summary);
-        drawLatency(summary);
+      };
+
+      const HEALTH_LABELS = {
+        open: ["paused", "Circuit open"],
+        trial: ["near", "On trial"],
+        degraded: ["near", "Recent failures"],
+      };
+
+      const healthItem = (entry) => {
+        const [cls, label] = HEALTH_LABELS[entry.status] ?? ["eval", entry.status];
+        const detail =
+          entry.status === "open" && entry.closesAt !== null
+            ? `, retried after ${formatDateTime(entry.closesAt, true)}`
+            : "";
+        const item = el("span");
+        item.append(
+          el("span", { class: "mono" }, `${entry.model} `),
+          el("span", { class: `pill ${cls}` }, label),
+          el(
+            "span",
+            { class: "note" },
+            ` ${entry.recentFailures} failure${entry.recentFailures === 1 ? "" : "s"} in the last minute${detail}`,
+          ),
+        );
+        return item;
+      };
+
+      const renderHealth = (health) => {
+        const body = $("health-body");
+        if (health === null || health === undefined) {
+          body.replaceChildren("Unavailable: the circuit breaker state could not be read.");
+          return;
+        }
+        if (health.length === 0) {
+          body.replaceChildren(
+            el("span", { class: "pill ok" }, "All models healthy"),
+            " No model has failed in the last minute; every circuit is closed.",
+          );
+          return;
+        }
+        body.replaceChildren(...health.map(healthItem));
+      };
+
+      const renderTruncated = (summary) => {
+        const notice = $("truncated");
+        const text = summary.truncated
+          ? "This window holds more than 50,000 requests. Totals, charts and outcomes count only the newest 50,000. Choose a shorter range or a single tenant for exact figures."
+          : "";
+        notice.hidden = text === "";
+        if (notice.textContent !== text) notice.textContent = text;
+      };
+
+      const poolRows = (shown) =>
+        shown.map((entry) => {
+          const [statusClass, statusLabel] = poolStatus(entry.pool);
+          const active = state.tenant === entry.id;
+          const filter = el(
+            "button",
+            {
+              type: "button",
+              class: "filter-button",
+              "aria-pressed": String(active),
+              "aria-label": active ? "Show all tenants" : `Show only ${entry.name}`,
+            },
+            active ? "Show all" : "Filter",
+          );
+          filter.addEventListener("click", () => setTenant(active ? "" : entry.id));
+          return [
+            el(
+              "a",
+              {
+                class: "tenant-link",
+                href: `/admin/tenants?tenant=${encodeURIComponent(entry.id)}`,
+                title: `Open ${entry.name} on the Tenants page`,
+              },
+              entry.name,
+            ),
+            el("span", { class: "mono" }, entry.tier),
+            euros(entry.pool.spentNanoEur),
+            euros(entry.pool.reservedNanoEur),
+            euros(entry.pool.poolNanoEur),
+            meter(entry.pool),
+            el("span", { class: `pill ${statusClass}` }, statusLabel),
+            filter,
+          ];
+        });
+
+      const renderPools = (shown) => {
         table(
           $("pools"),
           [
@@ -1199,54 +1479,57 @@
             ["Pool", true],
             ["Used"],
             ["Status"],
+            [""],
           ],
-          shown.map((entry) => [
-            entry.name,
-            el("span", { class: "mono" }, entry.tier),
-            euros(entry.pool.spentNanoEur),
-            euros(entry.pool.reservedNanoEur),
-            euros(entry.pool.poolNanoEur),
-            meter(entry.pool),
-            el(
-              "span",
-              { class: entry.pool.accepting ? "pill ok" : "pill paused" },
-              entry.pool.accepting ? "Accepting" : "Paused",
-            ),
-          ]),
-          "No tenants yet. Add one on the Tenants page or via the admin API.",
+          poolRows(shown),
+          state.tenant === ""
+            ? "No tenants yet. Add one on the Tenants page or via the admin API."
+            : "That tenant does not exist any more.",
           (row, rowIndex) => {
-            const entry = shown[rowIndex];
-            row.className = state.tenant === entry.id ? "clickable active" : "clickable";
-            row.title =
-              state.tenant === entry.id ? "Click to show all tenants" : `Filter to ${entry.name}`;
-            row.addEventListener("click", () => {
-              state.tenant = state.tenant === entry.id ? "" : entry.id;
-              $("tenant").value = state.tenant;
-              load();
-            });
+            if (shown[rowIndex]?.id === state.tenant) row.className = "active";
           },
         );
+      };
+
+      const renderTenantOptions = () => {
+        const options = [...state.tenantOptions];
+        if (state.tenant !== "" && !options.some((entry) => entry.id === state.tenant))
+          options.push({ id: state.tenant, name: state.tenant });
+        const signature = options.map((entry) => `${entry.id}:${entry.name}`).join("\n");
+        const select = $("tenant");
+        if (signature !== state.tenantSignature) {
+          state.tenantSignature = signature;
+          select.replaceChildren(
+            el("option", { value: "" }, "All tenants"),
+            ...options.map((entry) => el("option", { value: entry.id }, entry.name)),
+          );
+        }
+        select.value = state.tenant;
+      };
+
+      const render = (summary) => {
+        state.lastSummary = summary;
+        const shown = summary.tenants;
+        if (state.tenant === "")
+          state.tenantOptions = shown.map((entry) => ({ id: entry.id, name: entry.name }));
+        renderTruncated(summary);
+        renderTiles(summary, shown);
+        renderHealth(summary.health);
+        drawOutcomes(summary);
+        drawLatency(summary);
+        renderPools(shown);
         table(
           $("outcomes"),
           [["Outcome"], ["Requests", true], ["Share", true]],
           summary.outcomes.map((entry) => [
             el("span", { class: "mono" }, entry.outcome),
             whole.format(entry.count),
-            percent(entry.count / totals.requests),
+            percent(entry.count / summary.totals.requests),
           ]),
           "Nothing in this window.",
         );
         renderRecent(summary);
-        const signature = summary.tenants.map((entry) => `${entry.id}:${entry.name}`).join("\n");
-        if (signature !== state.tenantSignature) {
-          state.tenantSignature = signature;
-          const select = $("tenant");
-          select.replaceChildren(
-            el("option", { value: "" }, "All tenants"),
-            ...summary.tenants.map((entry) => el("option", { value: entry.id }, entry.name)),
-          );
-          select.value = state.tenant;
-        }
+        renderTenantOptions();
         $("updated").textContent = `Updated ${formatDateTime(Date.now(), true)}`;
       };
 
@@ -1260,38 +1543,87 @@
         $("token").focus();
       };
 
-      const load = async () => {
+      const syncUrl = () => {
+        const url = new URL(location.href);
+        const values = {
+          hours: state.hours === 24 ? "" : String(state.hours),
+          tenant: state.tenant,
+          traffic: state.traffic,
+          q: state.logQuery.trim(),
+        };
+        for (const [key, value] of Object.entries(values)) {
+          if (value === "") url.searchParams.delete(key);
+          else url.searchParams.set(key, value);
+        }
+        history.replaceState(null, "", url);
+      };
+
+      const loadTenantOptions = async () => {
+        if (state.tenantOptions.length > 0) return;
+        const response = await fetch("/admin/api/tenants", {
+          headers: { authorization: `Bearer ${token()}` },
+        }).catch(() => null);
+        if (response === null || !response.ok) return;
+        const list = await response.json().catch(() => []);
+        state.tenantOptions = list.map((entry) => ({ id: entry.id, name: entry.name }));
+        renderTenantOptions();
+      };
+
+      const showLoadError = (message) => {
+        const banner = $("load-error");
+        const text = `Could not load metrics. ${message} Retrying on the next refresh.`;
+        if (banner.hidden || banner.textContent !== text) banner.textContent = text;
+        banner.hidden = false;
+      };
+
+      const fetchMetrics = async (signal) => {
         const query = new URLSearchParams({ hours: String(state.hours) });
         if (state.tenant !== "") query.set("tenant", state.tenant);
         if (state.traffic !== "") query.set("traffic", state.traffic);
+        return fetch(`/admin/api/metrics?${query}`, {
+          headers: { authorization: `Bearer ${token()}` },
+          signal,
+        });
+      };
+
+      const load = async () => {
+        const sequence = ++state.sequence;
+        state.inFlight?.abort();
+        const controller = new AbortController();
+        state.inFlight = controller;
+        syncUrl();
         try {
-          const response = await fetch(`/admin/api/metrics?${query}`, {
-            headers: { authorization: `Bearer ${token()}` },
-          });
+          const response = await fetchMetrics(controller.signal);
           if (response.status === 401) {
             sessionStorage.removeItem("admin-token");
             return showSignin("That token was not accepted.");
           }
+          const body = await response.json().catch(() => ({}));
+          if (sequence !== state.sequence) return;
           if (!response.ok)
-            throw new Error(
-              (await response.json()).message ?? `The server answered ${response.status}.`,
-            );
+            throw new Error(body.message ?? `The server answered ${response.status}.`);
           $("signin").hidden = true;
           $("app").hidden = false;
           $("load-error").hidden = true;
-          render(await response.json());
+          render(body);
+          if (state.tenant !== "") loadTenantOptions();
         } catch (error) {
-          $("load-error").hidden = false;
-          $("load-error").textContent =
-            `Could not load metrics. ${error.message} Retrying on the next refresh.`;
+          if (sequence !== state.sequence || error.name === "AbortError") return;
+          showLoadError(error.message);
           $("signin").hidden = true;
           $("app").hidden = false;
         }
       };
 
+      const setTenant = (id) => {
+        state.tenant = id;
+        $("tenant").value = id;
+        load();
+      };
+
       const schedule = () => {
         clearInterval(state.timer);
-        const active = $("auto").checked;
+        const active = $("auto").checked && !document.hidden;
         $("live-dot").classList.toggle("paused", !active);
         if (active) state.timer = setInterval(load, 10000);
       };
@@ -1328,16 +1660,20 @@
           return button;
         }),
       );
+      $("log-search").value = state.logQuery;
+      $("traffic").value = state.traffic;
       $("log-search").addEventListener("input", (event) => {
         state.logQuery = event.target.value;
+        syncUrl();
         if (state.lastSummary !== null) renderRecent(state.lastSummary);
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && $("auto").checked && token() !== "" && !$("app").hidden) load();
+        schedule();
       });
       legend($("outcome-legend"), CLASSES, false);
       legend($("latency-legend"), LINES, true);
-      $("tenant").addEventListener("change", (event) => {
-        state.tenant = event.target.value;
-        load();
-      });
+      $("tenant").addEventListener("change", (event) => setTenant(event.target.value));
       $("traffic").addEventListener("change", (event) => {
         state.traffic = event.target.value;
         load();

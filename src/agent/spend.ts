@@ -159,6 +159,10 @@ export interface ModelCall {
 }
 
 const tracking = (listeners: Listeners, onStart: () => void): Listeners => ({
+  onStart: (): void => {
+    onStart();
+    listeners.onStart?.();
+  },
   onText: (text: string): void => {
     onStart();
     listeners.onText?.(text);

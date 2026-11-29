@@ -133,6 +133,10 @@ export class Session extends DurableObject<Env> {
     };
   }
 
+  async owner(): Promise<string | null> {
+    return (await this.record())?.owner ?? null;
+  }
+
   async clear(): Promise<void> {
     await this.ctx.storage.deleteAll();
   }

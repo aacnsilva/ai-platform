@@ -159,6 +159,19 @@ const afterToolCalls = async (
   return { pending, messages, executed };
 };
 
+export interface RoundBudget {
+  round: number;
+  toolRounds: number;
+  maxRounds: number;
+}
+
+export const toolResultsWillBeUsed = (budget: RoundBudget, handsBack: boolean): boolean => {
+  if (budget.toolRounds >= budget.maxRounds) {
+    return false;
+  }
+  return handsBack || budget.round + 1 < budget.maxRounds;
+};
+
 const TOO_MANY_ROUNDS = {
   status: 502,
   outcome: "too_many_rounds",
@@ -288,7 +301,9 @@ const runLoop = async (turn: SessionTurn, state: LoopInput): Promise<RoundResult
     if (result.calls.length === 0) {
       return answered(turn, progress, total);
     }
-    if (progress.toolRounds >= turn.base.agent.maxRounds) {
+    const budget = { round, toolRounds: progress.toolRounds, maxRounds: turn.base.agent.maxRounds };
+    const handsBack = result.calls.some((call) => runsOnClient(turn.base.contract, call));
+    if (!toolResultsWillBeUsed(budget, handsBack)) {
       await refundAll(turn, grants);
       return tooMany(total);
     }

@@ -1,45 +1,19 @@
 import type { Env } from "../env";
 import { logEvent } from "../observability/log";
-import type { Registry } from "./registry-object";
+import type { Preconditions } from "./etag";
+import { NO_PRECONDITIONS } from "./etag";
+import type { PutResult, Registry } from "./registry-object";
 import type { Tenant } from "./schema";
 import { tenantSchema } from "./schema";
+import { createTenantCache } from "./tenant-cache";
 
-const FRESH_MS = 30_000;
-const MISSING_FRESH_MS = 5000;
-const MAX_CACHE_ENTRIES = 500;
+const TENANT_CACHE_LIMITS = { maxEntries: 500, freshMs: 30_000 };
+const MISSING_CACHE_LIMITS = { maxEntries: 1000, freshMs: 5000 };
 
-interface Cached {
-  at: number;
-  tenant: Tenant | null;
-}
-
-const cache = new Map<string, Cached>();
+const cache = createTenantCache<Tenant>(TENANT_CACHE_LIMITS, MISSING_CACHE_LIMITS);
 
 const registryOf = (env: Env): DurableObjectStub<Registry> =>
   env.REGISTRY.get(env.REGISTRY.idFromName("global"));
-
-const isFresh = (cached: Cached, now: number): boolean =>
-  now - cached.at < (cached.tenant === null ? MISSING_FRESH_MS : FRESH_MS);
-
-const remember = (id: string, entry: Cached): void => {
-  if (cache.has(id)) {
-    cache.delete(id);
-  } else if (cache.size >= MAX_CACHE_ENTRIES) {
-    for (const [key, existing] of cache) {
-      if (!isFresh(existing, entry.at)) {
-        cache.delete(key);
-      }
-    }
-    while (cache.size >= MAX_CACHE_ENTRIES) {
-      const oldest = cache.keys().next().value;
-      if (oldest === undefined) {
-        break;
-      }
-      cache.delete(oldest);
-    }
-  }
-  cache.set(id, entry);
-};
 
 const parseTenant = (id: string, serialized: string): Tenant | null => {
   try {
@@ -60,19 +34,26 @@ const parseTenant = (id: string, serialized: string): Tenant | null => {
 
 export const loadTenant = async (env: Env, id: string): Promise<Tenant | null> => {
   const now = Date.now();
-  const cached = cache.get(id);
-  if (cached !== undefined && isFresh(cached, now)) {
+  const cached = cache.lookup(id, now);
+  if (cached !== undefined) {
     return cached.tenant;
   }
   const serialized = await registryOf(env).get(id);
   const tenant = serialized === null ? null : parseTenant(id, serialized);
-  remember(id, { at: now, tenant });
+  cache.remember(id, tenant, now);
   return tenant;
 };
 
-export const saveTenant = async (env: Env, tenant: Tenant): Promise<void> => {
-  await registryOf(env).put(tenant.id, JSON.stringify(tenant));
-  remember(tenant.id, { at: Date.now(), tenant });
+export const saveTenant = async (
+  env: Env,
+  tenant: Tenant,
+  conditions: Preconditions = NO_PRECONDITIONS,
+): Promise<PutResult> => {
+  const saved = await registryOf(env).putIf(tenant.id, JSON.stringify(tenant), conditions);
+  if (saved.ok) {
+    cache.remember(tenant.id, tenant, Date.now());
+  }
+  return saved;
 };
 
 export const listTenants = async (env: Env): Promise<Tenant[]> => {
@@ -88,8 +69,22 @@ export const loadStoredTenant = async (env: Env, id: string): Promise<Tenant | n
   return serialized === null ? null : parseTenant(id, serialized);
 };
 
+export interface VersionedTenant {
+  tenant: Tenant;
+  etag: string;
+}
+
+export const loadVersionedTenant = async (
+  env: Env,
+  id: string,
+): Promise<VersionedTenant | null> => {
+  const stored = await registryOf(env).versioned(id);
+  const tenant = stored === null ? null : parseTenant(id, stored.serialized);
+  return stored === null || tenant === null ? null : { tenant, etag: stored.etag };
+};
+
 export const deleteTenant = async (env: Env, id: string): Promise<boolean> => {
   const removed = await registryOf(env).remove(id);
-  remember(id, { at: Date.now(), tenant: null });
+  cache.remember(id, null, Date.now());
   return removed;
 };

@@ -152,6 +152,68 @@ describe("anthropic provider", () => {
     expect(JSON.parse(bodies[0] ?? "{}")).toMatchObject({ stream: true });
   });
 
+  const sentBody = async (request: ModelRequest): Promise<Record<string, unknown>> => {
+    const bodies: string[] = [];
+    const inner = streaming({
+      frames: [...OPENING, delta("hi"), ...CLOSING],
+      gapMs: 0,
+      thenHang: false,
+    });
+    const provider = providerWith({
+      fetch: (input, init) => {
+        bodies.push(typeof init?.body === "string" ? init.body : "");
+        return inner(input, init);
+      },
+    });
+    await provider.complete("claude-haiku-5-5", request, {});
+    return JSON.parse(bodies[0] ?? "{}") as Record<string, unknown>;
+  };
+
+  const breakpointsIn = (body: Record<string, unknown>): number =>
+    JSON.stringify(body).split('"cache_control"').length - 1;
+
+  it("caches the conversation up to its latest message so later rounds reuse it", async () => {
+    const body = await sentBody({
+      ...REQUEST,
+      tools: [{ name: "search", description: "Search.", input_schema: {} }],
+      messages: [
+        { role: "user", content: "first question" },
+        { role: "assistant", content: [{ type: "tool_use", id: "t1", name: "search", input: {} }] },
+        {
+          role: "user",
+          content: [
+            { type: "tool_result", tool_use_id: "t1", content: "one" },
+            { type: "text", text: "and then?" },
+          ],
+        },
+      ],
+    });
+    expect(body["messages"]).toEqual([
+      { role: "user", content: "first question" },
+      { role: "assistant", content: [{ type: "tool_use", id: "t1", name: "search", input: {} }] },
+      {
+        role: "user",
+        content: [
+          { type: "tool_result", tool_use_id: "t1", content: "one" },
+          { type: "text", text: "and then?", cache_control: { type: "ephemeral" } },
+        ],
+      },
+    ]);
+    expect(breakpointsIn(body)).toBe(3);
+  });
+
+  it("turns a plain latest message into a cached text block and leaves the reminder uncached", async () => {
+    const body = await sentBody({ ...REQUEST, trailingReminder: "Stay short." });
+    expect(body["messages"]).toEqual([
+      {
+        role: "user",
+        content: [{ type: "text", text: "hello", cache_control: { type: "ephemeral" } }],
+      },
+      { role: "system", content: "Stay short." },
+    ]);
+    expect(breakpointsIn(body)).toBeLessThanOrEqual(4);
+  });
+
   it("gives up on a stream that goes silent, and calls it a timeout", async () => {
     const provider = providerWith({
       fetch: streaming({ frames: [...OPENING, delta("half")], gapMs: 5, thenHang: true }),

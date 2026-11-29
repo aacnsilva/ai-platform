@@ -22,6 +22,7 @@ no API key.
 - Each malformed body gets its own error code, with CORS headers so a browser can read it.
 - Every response carries `x-request-id` and `server-timing`.
 - The admin API refuses a wrong token and explains what is wrong with an invalid tenant.
+- An `ADMIN_TOKEN` left at the placeholder from `.dev.vars.example` counts as unconfigured (503).
 
 ## Check by hand when the error surface changes
 

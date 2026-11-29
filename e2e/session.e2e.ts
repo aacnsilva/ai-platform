@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import type { CreatedTenant } from "./support/chat.ts";
 import {
+  CLIENT_TOOLS,
   createChatTenant,
   post,
   serverTools,
@@ -125,5 +126,16 @@ describe("stored sessions with tools the runtime runs", () => {
       .join("");
     expect(streamed).not.toContain("Let me look that up");
     expect(done?.content?.[0]?.text).toContain("MARKER-GUIDE-INTRO");
+  });
+});
+
+describe("sessions of a tenant that does not store conversations", () => {
+  it("never shows a session, whoever asks", async () => {
+    const tenant = await createChatTenant({ state: "stateless", tools: CLIENT_TOOLS });
+    expect(tenant.status).toBe(200);
+    const token = await tokenFor(tenant, "s-stateless", "pro");
+    const response = await sessionRequest(tenant, { sessionId: "a-session-id", token });
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ error: "not_found" });
   });
 });

@@ -1,9 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 
 import type { Env } from "../env";
-import { tokenize } from "./rank";
 import type { Hit, SearchInput, StoredChunk } from "./search";
-import { searchChunks } from "./search";
+import { chunkTerms, searchChunks } from "./search";
 
 export interface DocumentInput {
   id: string;
@@ -78,7 +77,7 @@ const chunkOf = (row: Row): StoredChunk => {
     tags: stringListOf(row["tags"]),
     model: typeof row["model"] === "string" ? row["model"] : null,
     vector: row["vector"] instanceof ArrayBuffer ? new Float32Array(row["vector"]) : null,
-    tokens: tokenize(`${title} ${text}`),
+    terms: chunkTerms(title, text),
   };
 };
 

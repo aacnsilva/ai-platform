@@ -7,45 +7,64 @@ const WORD = /[\p{L}\p{N}]+/gu;
 export const tokenize = (text: string): string[] =>
   text.normalize("NFD").replace(DIACRITICS, "").toLowerCase().match(WORD) ?? [];
 
-const termCounts = (tokens: readonly string[]): Map<string, number> => {
+const COMMON_TERM_MIN_CORPUS = 5;
+const COMMON_TERM_SHARE = 0.8;
+
+export interface TermStats {
+  counts: ReadonlyMap<string, number>;
+  length: number;
+}
+
+export const termStats = (tokens: readonly string[]): TermStats => {
   const counts = new Map<string, number>();
   for (const token of tokens) {
     counts.set(token, (counts.get(token) ?? 0) + 1);
   }
-  return counts;
+  return { counts, length: tokens.length };
 };
 
-const documentFrequency = (documents: readonly Map<string, number>[]): Map<string, number> => {
-  const frequency = new Map<string, number>();
-  for (const counts of documents) {
-    for (const term of counts.keys()) {
-      frequency.set(term, (frequency.get(term) ?? 0) + 1);
-    }
+export const inverseDocumentFrequency = (containing: number, total: number): number => {
+  if (total >= COMMON_TERM_MIN_CORPUS && containing / total > COMMON_TERM_SHARE) {
+    return 0;
   }
-  return frequency;
+  return Math.max(0, Math.log(1 + (total - containing + 0.5) / (containing + 0.5)));
+};
+
+interface Weight {
+  term: string;
+  idf: number;
+}
+
+const weightsFor = (query: readonly string[], documents: readonly TermStats[]): Weight[] =>
+  [...new Set(query)]
+    .map((term) => {
+      const containing = documents.filter((document) => document.counts.has(term)).length;
+      return { term, idf: inverseDocumentFrequency(containing, documents.length) };
+    })
+    .filter((weight) => weight.idf > 0);
+
+const saturation = (occurrences: number, length: number, averageLength: number): number =>
+  (occurrences * (K1 + 1)) / (occurrences + K1 * (1 - B + (B * length) / averageLength));
+
+export const bm25Stats = (query: readonly string[], documents: readonly TermStats[]): number[] => {
+  const weights = weightsFor(query, documents);
+  const averageLength =
+    documents.reduce((total, document) => total + document.length, 0) /
+    Math.max(1, documents.length);
+  return documents.map((document) =>
+    weights.reduce((score, { term, idf }) => {
+      const occurrences = document.counts.get(term) ?? 0;
+      return occurrences === 0
+        ? score
+        : score + idf * saturation(occurrences, document.length, averageLength);
+    }, 0),
+  );
 };
 
 export const bm25 = (
   query: readonly string[],
   documents: readonly (readonly string[])[],
-): number[] => {
-  const counted = documents.map(termCounts);
-  const frequency = documentFrequency(counted);
-  const averageLength =
-    documents.reduce((total, tokens) => total + tokens.length, 0) / Math.max(1, documents.length);
-  const terms = [...new Set(query)];
-  return counted.map((counts, index) => {
-    const length = documents[index]?.length ?? 0;
-    return terms.reduce((score, term) => {
-      const occurrences = counts.get(term) ?? 0;
-      const containing = frequency.get(term) ?? 0;
-      const idf = Math.log(1 + (documents.length - containing + 0.5) / (containing + 0.5));
-      const saturation =
-        (occurrences * (K1 + 1)) / (occurrences + K1 * (1 - B + (B * length) / averageLength));
-      return score + (occurrences === 0 ? 0 : idf * saturation);
-    }, 0);
-  });
-};
+): number[] => bm25Stats(query, documents.map(termStats));
 
 export const cosine = (left: ArrayLike<number>, right: ArrayLike<number>): number => {
   if (left.length !== right.length || left.length === 0) {

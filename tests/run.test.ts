@@ -201,6 +201,25 @@ describe("run", () => {
     expect(run.outcome).toBe("upstream_billed");
   });
 
+  it("counts a reply that broke after the model began, before any text, as spent", async () => {
+    const book = createBook();
+    const models: ModelId[] = [];
+    const provider: Provider = {
+      failureKind: () => "unavailable",
+      complete: (model, _request, listeners) => {
+        models.push(model);
+        listeners.onStart?.();
+        return Promise.reject(new Error("connection lost while thinking"));
+      },
+    };
+    const input = inputFor("balanced", provider, book);
+    const reservation = await reserve(input);
+    const run = await answer(input, reservation, undefined);
+    expect(models).toHaveLength(1);
+    expect(run.outcome).toBe("upstream_billed");
+    expect(book.state.spentNanoEur).toBe(reservation.nanoEur);
+  });
+
   it("refuses with the limit's public message when the pool cannot cover the reservation", async () => {
     const book = createBook();
     const input = inputFor(

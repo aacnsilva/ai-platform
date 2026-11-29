@@ -315,7 +315,7 @@ const readMessages = (value: unknown, rules: ReadRules): Fold => {
 const readItem = (value: unknown, field: ContextField): string => {
   const text = cleanText(value, "bad_context");
   const fits = text !== "" && text.length <= field.maxChars;
-  const matches = field.pattern === undefined || new RegExp(field.pattern).test(text);
+  const matches = field.pattern === undefined || new RegExp(field.pattern, "i").test(text);
   const allowed = field.allowed === undefined || field.allowed.includes(text);
   return fits && matches && allowed ? text : reject("bad_context");
 };

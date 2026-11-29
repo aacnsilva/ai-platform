@@ -39,12 +39,32 @@ export const definitionOf = (contract: Contract, call: ToolUseBlock): ToolDefini
 export const runsOnClient = (contract: Contract, call: ToolUseBlock): boolean =>
   definitionOf(contract, call)?.run.kind === "client";
 
-const packHits = (hits: readonly KnowledgeHit[], maxChars: number): string => {
+const TRUNCATION_MARKER = " […]";
+
+const entryOf = (hit: KnowledgeHit, index: number): string =>
+  `[${String(index + 1)}] ${hit.title} (${hit.documentId})\n${hit.text}\n\n`;
+
+const truncated = (entry: string, maxChars: number): string => {
+  const whole = entry.trimEnd();
+  if (whole.length <= maxChars) {
+    return whole;
+  }
+  const room = maxChars - TRUNCATION_MARKER.length;
+  if (room <= 0) {
+    return "";
+  }
+  const window = entry.slice(0, room);
+  const wordEnd = window.search(/\s\S*$/);
+  const cut = wordEnd > room / 2 ? window.slice(0, wordEnd) : window;
+  return `${cut.trimEnd()}${TRUNCATION_MARKER}`;
+};
+
+export const packHits = (hits: readonly KnowledgeHit[], maxChars: number): string => {
   let packed = "";
   for (const [index, hit] of hits.entries()) {
-    const entry = `[${String(index + 1)}] ${hit.title} (${hit.documentId})\n${hit.text}\n\n`;
+    const entry = entryOf(hit, index);
     if (packed.length + entry.length > maxChars) {
-      break;
+      return packed === "" ? truncated(entry, maxChars) : packed.trim();
     }
     packed += entry;
   }

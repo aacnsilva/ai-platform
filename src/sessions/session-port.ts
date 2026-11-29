@@ -1,6 +1,7 @@
 import type { Begun, SessionPort, TurnCommit } from "../agent/session-run";
 import type { Env } from "../env";
 import type { ModelMessage } from "../llm/provider";
+import type { Tenant } from "../tenants/schema";
 import type { Pending } from "./session";
 import type { Begun as StoredBegun, ReadOptions, Session } from "./session-object";
 import { REFUSAL_STATUS } from "./turn";
@@ -61,6 +62,14 @@ const begunOf = (stored: StoredBegun): Begun => {
     tokensPerChar: stored.tokensPerChar,
   };
 };
+
+export const isOwnedBy = async (
+  stub: DurableObjectStub<Session>,
+  subjectId: string,
+): Promise<boolean> => (await stub.owner()) === subjectId;
+
+export const exposesSessions = (tenant: Tenant): boolean =>
+  tenant.agent.kind === "chat" && tenant.agent.state === "stored";
 
 export const readSession = async (
   stub: DurableObjectStub<Session>,

@@ -26,7 +26,9 @@ npx vitest run --config e2e/vitest.config.ts quota
   is charged to the month it was made in.
 - The reserve prices the prompt at the cache-write rate, the dearest a prompt token can be.
 - A failure before the model wrote anything gives the reservation back; a timeout or a stream
-  that broke after it began is counted at the reserved worst case.
+  that broke after it began is counted at the reserved worst case. A provider that reports the
+  start of the reply through `onStart`, before any text or tool, counts as begun, so thinking
+  tokens are never billed by the provider and then retried on another model.
 - One tenant's limits never touch another tenant.
 
 ## When prices or models change
