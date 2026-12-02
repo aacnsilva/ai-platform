@@ -21,6 +21,7 @@ export interface HistoryLimits {
   maxChars: number;
   maxMessages: number;
   imageChars: number;
+  documentChars?: number;
   maxTokens: number | null;
   tokensPerChar: number;
 }
@@ -42,6 +43,7 @@ export const historyLimits = (input: ChatInputLimits, measured: number | null): 
   maxChars: input.maxConversationChars,
   maxMessages: input.maxMessages,
   imageChars: input.imageChars,
+  documentChars: input.documentChars,
   maxTokens: input.maxConversationTokens ?? null,
   tokensPerChar: measured ?? DEFAULT_TOKENS_PER_CHAR,
 });
@@ -52,7 +54,7 @@ const isQuestion = (message: ModelMessage): boolean =>
     message.content.every((block) => block.type !== "tool_result"));
 
 const fits = (messages: readonly ModelMessage[], limits: HistoryLimits): boolean => {
-  const chars = conversationChars(messages, limits.imageChars);
+  const chars = conversationChars(messages, limits.imageChars, limits.documentChars ?? 0);
   const withinTokens =
     limits.maxTokens === null || Math.ceil(chars * limits.tokensPerChar) <= limits.maxTokens;
   return messages.length <= limits.maxMessages && chars <= limits.maxChars && withinTokens;
@@ -78,14 +80,14 @@ export const trimHistory = (
   return kept;
 };
 
-const withoutImage = (block: MessageBlock): MessageBlock[] =>
-  block.type === "image" ? [] : [block];
+const withoutMedia = (block: MessageBlock): MessageBlock[] =>
+  block.type === "image" || block.type === "document" ? [] : [block];
 
 export const withoutImages = (messages: readonly ModelMessage[]): ModelMessage[] =>
   messages.map((message) =>
     typeof message.content === "string"
       ? message
-      : { role: message.role, content: message.content.flatMap(withoutImage) },
+      : { role: message.role, content: message.content.flatMap(withoutMedia) },
   );
 
 const textOf = (message: ModelMessage): string =>

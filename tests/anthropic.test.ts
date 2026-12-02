@@ -214,6 +214,41 @@ describe("anthropic provider", () => {
     expect(breakpointsIn(body)).toBeLessThanOrEqual(4);
   });
 
+  it("sends image and PDF document blocks in Anthropic base64 format", async () => {
+    const body = await sentBody({
+      ...REQUEST,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "image", mediaType: "image/png", data: "iVBORw0K" },
+            {
+              type: "document",
+              mediaType: "application/pdf",
+              data: "JVBERi0=",
+              title: "exame.pdf",
+            },
+            { type: "text", text: "explica" },
+          ],
+        },
+      ],
+    });
+    expect(body["messages"]).toEqual([
+      {
+        role: "user",
+        content: [
+          { type: "image", source: { type: "base64", media_type: "image/png", data: "iVBORw0K" } },
+          {
+            type: "document",
+            source: { type: "base64", media_type: "application/pdf", data: "JVBERi0=" },
+            title: "exame.pdf",
+          },
+          { type: "text", text: "explica", cache_control: { type: "ephemeral" } },
+        ],
+      },
+    ]);
+  });
+
   it("gives up on a stream that goes silent, and calls it a timeout", async () => {
     const provider = providerWith({
       fetch: streaming({ frames: [...OPENING, delta("half")], gapMs: 5, thenHang: true }),

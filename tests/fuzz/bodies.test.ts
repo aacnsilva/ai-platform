@@ -16,6 +16,7 @@ const hasControls = (text: string): boolean =>
     return code <= 0x1f && !KEPT_CONTROLS.has(code);
   });
 const JPEG = btoa(String.fromCharCode(0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5));
+const PDF = btoa("%PDF-1.7\n1 0 obj\n");
 
 const agentOf = (state: "stored" | "stateless"): ChatAgent => {
   const tenant = tenantSchema.parse({
@@ -23,10 +24,16 @@ const agentOf = (state: "stored" | "stateless"): ChatAgent => {
     agent: {
       ...course.agent,
       state,
+      input: {
+        maxImageBytes: 1000,
+        maxDocumentBytes: 1000,
+        maxAttachments: 3,
+      },
       contracts: [
         {
           version: 1,
           allowsImages: true,
+          allowsDocuments: true,
           tools: course.agent.contracts[0]?.tools.slice(state === "stored" ? 0 : 2),
         },
       ],
@@ -67,8 +74,14 @@ const blocks = fc.oneof(
   ),
   fc.record({
     type: fc.constant("image"),
-    media_type: fc.constantFrom("image/jpeg", "image/png"),
+    media_type: fc.constantFrom("image/jpeg", "image/png", "image/webp"),
     data: fc.oneof(fc.constant(JPEG), fc.base64String({ maxLength: 40 }), texts),
+  }),
+  fc.record({
+    type: fc.constant("document"),
+    media_type: fc.constantFrom("application/pdf", "text/plain"),
+    data: fc.oneof(fc.constant(PDF), fc.base64String({ maxLength: 40 }), texts),
+    title: fc.oneof(fc.constant(undefined), texts),
   }),
   junk,
 );

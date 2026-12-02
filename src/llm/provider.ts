@@ -20,14 +20,23 @@ export interface ToolResultBlock {
   is_error?: true;
 }
 
+export type ImageMediaType = "image/jpeg" | "image/png" | "image/webp";
+
 export interface ImageBlock {
   type: "image";
-  mediaType: "image/jpeg";
+  mediaType: ImageMediaType;
   data: string;
 }
 
+export interface DocumentBlock {
+  type: "document";
+  mediaType: "application/pdf";
+  data: string;
+  title?: string;
+}
+
 export type ReplyBlock = TextBlock | ToolUseBlock;
-export type MessageBlock = ReplyBlock | ToolResultBlock | ImageBlock;
+export type MessageBlock = ReplyBlock | ToolResultBlock | ImageBlock | DocumentBlock;
 
 export interface ModelMessage {
   role: "user" | "assistant";

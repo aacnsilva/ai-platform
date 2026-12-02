@@ -47,11 +47,32 @@ const round = (id: string, result: string): unknown[] => [
   { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: result }] },
 ];
 
+const PNG = btoa("\x89PNG\r\n\x1a\n12345");
+const WEBP = btoa("RIFF1234WEBPVP8 ");
+const PDF = btoa("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n");
+
 describe("chat request", () => {
   const stateless = agentOf({
     state: "stateless",
     contracts: [{ version: 1, allowsImages: true, tools: [course.agent.contracts[0]?.tools[2]] }],
     input: { maxImageBytes: 1000 },
+  });
+  const rich = agentOf({
+    state: "stateless",
+    contracts: [
+      {
+        version: 1,
+        allowsImages: true,
+        allowsDocuments: true,
+        tools: [course.agent.contracts[0]?.tools[2]],
+      },
+    ],
+    input: {
+      maxImageBytes: 1000,
+      maxDocumentBytes: 2000,
+      maxAttachments: 3,
+      maxConversationChars: 100_000,
+    },
   });
 
   it("counts the tool rounds since the person's latest question", () => {
@@ -74,6 +95,71 @@ describe("chat request", () => {
       { type: "image", mediaType: "image/jpeg", data: JPEG },
       { type: "text", text: "what is this" },
     ]);
+  });
+
+  it("accepts multiple images and PDF documents when the tenant allows them", () => {
+    const content = [
+      { type: "image", media_type: "image/png", data: PNG },
+      { type: "image", media_type: "image/webp", data: WEBP },
+      { type: "document", media_type: "application/pdf", data: PDF, title: "ficha.pdf" },
+      { type: "text", text: "ajuda-me com estes ficheiros" },
+    ];
+    const parsed = parseChat(body({ messages: [{ role: "user", content }] }), rich);
+    expect(parsed.hasImage).toBe(true);
+    expect(parsed.messages[0]?.content).toEqual([
+      { type: "image", mediaType: "image/png", data: PNG },
+      { type: "image", mediaType: "image/webp", data: WEBP },
+      { type: "document", mediaType: "application/pdf", data: PDF, title: "ficha.pdf" },
+      { type: "text", text: "ajuda-me com estes ficheiros" },
+    ]);
+    expect(withoutImages(parsed.messages)[0]?.content).toEqual([
+      { type: "text", text: "ajuda-me com estes ficheiros" },
+    ]);
+  });
+
+  it.each([
+    [
+      "bad_document",
+      [
+        { type: "document", media_type: "application/pdf", data: btoa("not a pdf at all") },
+        { type: "text", text: "q" },
+      ],
+    ],
+    [
+      "document_too_large",
+      [
+        {
+          type: "document",
+          media_type: "application/pdf",
+          data: btoa(`%PDF-1.7${"x".repeat(2500)}`),
+        },
+        { type: "text", text: "q" },
+      ],
+    ],
+    [
+      "too_many_attachments",
+      [
+        { type: "image", media_type: "image/jpeg", data: JPEG },
+        { type: "image", media_type: "image/png", data: PNG },
+        { type: "image", media_type: "image/webp", data: WEBP },
+        { type: "document", media_type: "application/pdf", data: PDF },
+        { type: "text", text: "q" },
+      ],
+    ],
+  ])("refuses invalid attachments with %s", (code, content) => {
+    expect(codeOf(() => parseChat(body({ messages: [{ role: "user", content }] }), rich))).toBe(
+      code,
+    );
+  });
+
+  it("refuses a PDF when the contract does not allow documents", () => {
+    const content = [
+      { type: "document", media_type: "application/pdf", data: PDF },
+      { type: "text", text: "q" },
+    ];
+    expect(
+      codeOf(() => parseChat(body({ messages: [{ role: "user", content }] }), stateless)),
+    ).toBe("bad_content");
   });
 
   it.each([
@@ -391,6 +477,7 @@ describe("tools", () => {
     const reordered = {
       tools: contract.tools,
       allowsImages: contract.allowsImages,
+      allowsDocuments: contract.allowsDocuments,
       version: contract.version,
     };
     expect(await contractHash(reordered)).toBe(await contractHash(contract));

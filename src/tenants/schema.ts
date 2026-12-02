@@ -130,6 +130,7 @@ const toolSchema = z.object({
 const contractSchema = z.object({
   version: z.number().int().min(1).max(999),
   allowsImages: z.boolean().default(false),
+  allowsDocuments: z.boolean().default(false),
   tools: z.array(toolSchema).max(40),
 });
 
@@ -153,9 +154,12 @@ const chatInput = z.object({
   maxToolResultChars: z.number().int().min(1).max(40_000).default(6000),
   maxConversationChars: z.number().int().min(1000).max(400_000).default(40_000),
   maxConversationTokens: z.number().int().min(250).max(200_000).optional(),
-  maxBodyBytes: z.number().int().min(256).max(400_000).default(240_000),
-  maxImageBytes: z.number().int().min(0).max(200_000).default(0),
+  maxBodyBytes: z.number().int().min(256).max(16_000_000).default(240_000),
+  maxImageBytes: z.number().int().min(0).max(5_000_000).default(0),
+  maxDocumentBytes: z.number().int().min(0).max(10_000_000).default(0),
+  maxAttachments: z.number().int().min(1).max(10).default(1),
   imageChars: z.number().int().min(0).max(40_000).default(6000),
+  documentChars: z.number().int().min(0).max(100_000).default(20_000),
 });
 
 const languageSchema = z.object({

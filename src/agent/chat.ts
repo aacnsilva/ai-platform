@@ -67,7 +67,7 @@ const CAP_MESSAGE = "This month's messages are used up.";
 const toolSpecs = (contract: Contract): Contract["tools"] => contract.tools;
 
 const promptChars = (turn: ChatTurn, tail: readonly string[]): number =>
-  conversationChars(turn.messages, turn.agent.input.imageChars) +
+  conversationChars(turn.messages, turn.agent.input.imageChars, turn.agent.input.documentChars) +
   systemFor(turn).length +
   tail.reduce((total, part) => total + part.length, 0) +
   JSON.stringify(toolSpecs(turn.contract)).length;

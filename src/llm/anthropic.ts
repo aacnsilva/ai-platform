@@ -49,6 +49,14 @@ const blockParam = (block: MessageBlock, cached: boolean): Anthropic.ContentBloc
       ...markerFor(cached),
     };
   }
+  if (block.type === "document") {
+    return {
+      type: "document",
+      source: { type: "base64", media_type: block.mediaType, data: block.data },
+      ...(block.title === undefined ? {} : { title: block.title }),
+      ...markerFor(cached),
+    };
+  }
   return { ...block, ...markerFor(cached) };
 };
 

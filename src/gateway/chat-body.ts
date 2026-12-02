@@ -1,6 +1,9 @@
 import { utf8ByteLength } from "../http/read-body";
 import { Rejection } from "../http/respond";
 import type {
+  DocumentBlock,
+  ImageBlock,
+  ImageMediaType,
   MessageBlock,
   ModelMessage,
   ReplyBlock,
@@ -24,6 +27,7 @@ export interface ReadRules {
   limits: ChatInputLimits;
   toolNames: ReadonlySet<string>;
   allowsImage: boolean;
+  allowsDocument: boolean;
 }
 
 interface Question {
@@ -70,6 +74,7 @@ export const rulesFor = (agent: ChatAgent, contract: Contract): ReadRules => ({
   limits: agent.input,
   toolNames: new Set(contract.tools.map((tool) => tool.name)),
   allowsImage: contract.allowsImages && agent.input.maxImageBytes > 0,
+  allowsDocument: contract.allowsDocuments && agent.input.maxDocumentBytes > 0,
 });
 
 const readToolUse = (
@@ -177,49 +182,127 @@ const decodedLength = (data: string): number => {
   return (data.length / 4) * 3 - padding;
 };
 
-const isJpeg = (data: string): boolean => {
-  const head = atob(data.slice(0, 4));
-  return head.charCodeAt(0) === 0xff && head.charCodeAt(1) === 0xd8 && head.charCodeAt(2) === 0xff;
+const IMAGE_MEDIA_TYPES = new Set<ImageMediaType>(["image/jpeg", "image/png", "image/webp"]);
+const MAX_TITLE_CHARS = 200;
+
+const isImageMediaType = (value: unknown): value is ImageMediaType =>
+  typeof value === "string" && IMAGE_MEDIA_TYPES.has(value as ImageMediaType);
+
+const isBase64 = (value: unknown, minChars: number): value is string =>
+  typeof value === "string" &&
+  value.length >= minChars &&
+  value.length % 4 === 0 &&
+  BASE64.test(value);
+
+const hasImageMagic = (mediaType: ImageMediaType, data: string): boolean => {
+  if (mediaType === "image/jpeg") {
+    const head = atob(data.slice(0, 4));
+    return (
+      head.charCodeAt(0) === 0xff && head.charCodeAt(1) === 0xd8 && head.charCodeAt(2) === 0xff
+    );
+  }
+  if (mediaType === "image/png") {
+    return atob(data.slice(0, 8)).startsWith("\x89PNG");
+  }
+  if (data.length < 16) {
+    return false;
+  }
+  const head = atob(data.slice(0, 16));
+  return head.startsWith("RIFF") && head.slice(8, 12) === "WEBP";
 };
 
-const readImageData = (image: unknown, limits: ChatInputLimits): string => {
-  if (!isRecord(image) || image["type"] !== "image" || image["media_type"] !== "image/jpeg") {
-    return reject("bad_image");
-  }
-  const data = image["data"];
-  if (typeof data !== "string" || data.length < 8 || data.length % 4 !== 0 || !BASE64.test(data)) {
+const readImageBlock = (block: Record<string, unknown>, limits: ChatInputLimits): ImageBlock => {
+  const mediaType = block["media_type"];
+  const data = block["data"];
+  if (!isImageMediaType(mediaType) || !isBase64(data, 8)) {
     return reject("bad_image");
   }
   if (decodedLength(data) > limits.maxImageBytes) {
     return reject("image_too_large");
   }
-  return isJpeg(data) ? data : reject("bad_image");
+  return hasImageMagic(mediaType, data) ? { type: "image", mediaType, data } : reject("bad_image");
 };
 
-const readPhotoQuestion = (content: readonly unknown[], limits: ChatInputLimits): Question => {
-  const [image, question, ...rest] = content;
-  if (rest.length > 0 || !isRecord(question) || question["type"] !== "text") {
+const readDocumentTitle = (value: unknown): string | undefined => {
+  if (value === undefined) {
+    return undefined;
+  }
+  const title = cleanText(value, "bad_document");
+  return title === "" || title.length > MAX_TITLE_CHARS ? reject("bad_document") : title;
+};
+
+const isPdf = (data: string): boolean => atob(data.slice(0, 8)).startsWith("%PDF-");
+
+const readDocumentBlock = (
+  block: Record<string, unknown>,
+  limits: ChatInputLimits,
+): DocumentBlock => {
+  const data = block["data"];
+  if (block["media_type"] !== "application/pdf" || !isBase64(data, 8)) {
+    return reject("bad_document");
+  }
+  if (decodedLength(data) > limits.maxDocumentBytes) {
+    return reject("document_too_large");
+  }
+  if (!isPdf(data)) {
+    return reject("bad_document");
+  }
+  const title = readDocumentTitle(block["title"]);
+  return {
+    type: "document",
+    mediaType: "application/pdf",
+    data,
+    ...(title === undefined ? {} : { title }),
+  };
+};
+
+type AttachmentBlock = ImageBlock | DocumentBlock;
+
+const readAttachmentBlock = (block: Record<string, unknown>, rules: ReadRules): AttachmentBlock => {
+  if (block["type"] === "image") {
+    return rules.allowsImage ? readImageBlock(block, rules.limits) : reject("bad_content");
+  }
+  if (block["type"] === "document") {
+    return rules.allowsDocument ? readDocumentBlock(block, rules.limits) : reject("bad_content");
+  }
+  return reject("bad_content");
+};
+
+const readRichQuestion = (content: readonly unknown[], rules: ReadRules): Question => {
+  const attachments: AttachmentBlock[] = [];
+  let text: string | null = null;
+  for (const block of content) {
+    if (!isRecord(block)) {
+      return reject("bad_content");
+    }
+    if (block["type"] === "text") {
+      if (text !== null) {
+        return reject("bad_content");
+      }
+      text = readQuestionText(block["text"], rules.limits);
+    } else {
+      attachments.push(readAttachmentBlock(block, rules));
+    }
+  }
+  if (text === null || attachments.length === 0) {
     return reject("bad_content");
   }
-  const data = readImageData(image, limits);
-  const text = readQuestionText(question["text"], limits);
-  return {
-    hasImage: true,
-    content: [
-      { type: "image", mediaType: "image/jpeg", data },
-      { type: "text", text },
-    ],
-  };
+  if (attachments.length > rules.limits.maxAttachments) {
+    return reject("too_many_attachments");
+  }
+  return { hasImage: true, content: [...attachments, { type: "text", text }] };
 };
 
 export const readQuestion = (content: unknown, rules: ReadRules): Question => {
   if (Array.isArray(content)) {
-    return rules.allowsImage ? readPhotoQuestion(content, rules.limits) : reject("bad_content");
+    return rules.allowsImage || rules.allowsDocument
+      ? readRichQuestion(content, rules)
+      : reject("bad_content");
   }
   return { hasImage: false, content: readQuestionText(content, rules.limits) };
 };
 
-const blockChars = (block: MessageBlock, imageChars: number): number => {
+const blockChars = (block: MessageBlock, imageChars: number, documentChars: number): number => {
   switch (block.type) {
     case "text":
       return block.text.length;
@@ -227,17 +310,26 @@ const blockChars = (block: MessageBlock, imageChars: number): number => {
       return block.content.length;
     case "image":
       return imageChars;
+    case "document":
+      return documentChars;
     case "tool_use":
       return JSON.stringify(block.input).length + block.name.length;
   }
 };
 
-export const conversationChars = (messages: readonly ModelMessage[], imageChars: number): number =>
+export const conversationChars = (
+  messages: readonly ModelMessage[],
+  imageChars: number,
+  documentChars = 0,
+): number =>
   messages.reduce((total, message) => {
     if (typeof message.content === "string") {
       return total + message.content.length;
     }
-    return total + message.content.reduce((sum, block) => sum + blockChars(block, imageChars), 0);
+    return (
+      total +
+      message.content.reduce((sum, block) => sum + blockChars(block, imageChars, documentChars), 0)
+    );
   }, 0);
 
 interface Fold {
@@ -355,7 +447,10 @@ export const parseChat = (raw: string, agent: ChatAgent): ParsedChat => {
   const contract = contractOf(agent, body["contractVersion"]);
   const context = readContext(agent.context, body["context"]);
   const fold = readMessages(body["messages"], rulesFor(agent, contract));
-  if (conversationChars(fold.messages, agent.input.imageChars) > agent.input.maxConversationChars) {
+  if (
+    conversationChars(fold.messages, agent.input.imageChars, agent.input.documentChars) >
+    agent.input.maxConversationChars
+  ) {
     return reject("too_long");
   }
   return {

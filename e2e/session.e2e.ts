@@ -127,6 +127,44 @@ describe("stored sessions with tools the runtime runs", () => {
     expect(streamed).not.toContain("Let me look that up");
     expect(done?.content?.[0]?.text).toContain("MARKER-GUIDE-INTRO");
   });
+
+  it("accepts multiple images and PDF documents in a stored session and strips them from history", async () => {
+    const media = await createChatTenant({
+      state: "stored",
+      tools: serverTools(),
+      agent: {
+        input: {
+          maxBodyBytes: 1_000_000,
+          maxImageBytes: 200_000,
+          maxDocumentBytes: 500_000,
+          maxAttachments: 4,
+          maxConversationChars: 100_000,
+        },
+        contracts: [
+          { version: 1, allowsImages: true, allowsDocuments: true, tools: serverTools() },
+        ],
+      },
+    });
+    const token = await tokenFor(media, "s-media", "pro");
+    const png = Buffer.from("\x89PNG\r\n\x1a\n12345", "binary").toString("base64");
+    const pdf = Buffer.from("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n", "utf8").toString("base64");
+    const reply = await post(media.id, token, {
+      contractVersion: 1,
+      context: { locale: "en" },
+      message: [
+        { type: "image", media_type: "image/png", data: png },
+        { type: "document", media_type: "application/pdf", data: pdf, title: "notes.pdf" },
+        { type: "text", text: "MEDIA what is in these files" },
+      ],
+    });
+    expect(reply.status).toBe(200);
+    expect(textOf(reply)).toContain("MEDIA what is in these files");
+    const sessionId = reply.body.sessionId ?? "";
+    const transcript = (await (await sessionRequest(media, { sessionId, token })).json()) as {
+      messages: { role: string; text: string }[];
+    };
+    expect(transcript.messages[0]?.text).toBe("MEDIA what is in these files");
+  });
 });
 
 describe("sessions of a tenant that does not store conversations", () => {
